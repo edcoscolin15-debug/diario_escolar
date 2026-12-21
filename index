@@ -1,0 +1,3252 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Consolidador de Diário Bimestral — PDF para XLSX & Relatório .doc (v14)</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --primary: #1e3a5f;
+      --primary-hover: #152b47;
+      --accent: #2c5282;
+      --border: #d8dee6;
+      --text: #1f2937;
+      --muted: #64748b;
+      --red-bg: #fde2e2;
+      --red-txt: #991b1b;
+      --green-bg: #dcfce7;
+      --green-txt: #166534;
+      --amber-bg: #fef3c7;
+      --amber-txt: #92400e;
+      --radius: 10px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 20px;
+    }
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+    }
+    header {
+      background: linear-gradient(135deg, #1e3a5f 0%, #2c5282 100%);
+      color: #fff;
+      padding: 22px 28px;
+      border-radius: var(--radius);
+      margin-bottom: 20px;
+      box-shadow: 0 4px 12px rgba(30, 58, 95, 0.15);
+    }
+    header h1 { font-size: 1.45rem; font-weight: 700; margin-bottom: 4px; }
+    header p { font-size: 0.92rem; opacity: 0.92; }
+    .mode-tabs {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+    .mode-btn {
+      flex: 1;
+      min-width: 240px;
+      padding: 14px 18px;
+      border: 2px solid var(--border);
+      background: var(--surface);
+      border-radius: var(--radius);
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.2s;
+      color: var(--text);
+    }
+    .mode-btn:hover { border-color: var(--accent); }
+    .mode-btn.active {
+      border-color: var(--primary);
+      background: #eef4fb;
+      box-shadow: 0 2px 8px rgba(30, 58, 95, 0.08);
+    }
+    .mode-btn strong { display: block; font-size: 1rem; color: var(--primary); margin-bottom: 2px; }
+    .mode-btn span { font-size: 0.84rem; color: var(--muted); }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 24px;
+      margin-bottom: 18px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.03);
+    }
+    .card h2 {
+      font-size: 1.08rem;
+      color: var(--primary);
+      margin-bottom: 12px;
+      border-bottom: 1px solid #edf0f4;
+      padding-bottom: 8px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+    }
+    .drop-box {
+      border: 2px dashed #94a3b8;
+      border-radius: var(--radius);
+      padding: 18px;
+      text-align: center;
+      background: #f8fafc;
+      transition: 0.2s;
+    }
+    .drop-box:hover { border-color: var(--primary); background: #f1f5f9; }
+    .drop-box label {
+      display: block;
+      font-weight: 600;
+      color: var(--primary);
+      margin-bottom: 6px;
+      cursor: pointer;
+    }
+    .drop-box input[type="file"] {
+      width: 100%;
+      font-size: 0.86rem;
+      margin-top: 6px;
+    }
+    .field label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .field input, .field select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.92rem;
+      color: var(--text);
+      background: #fff;
+    }
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+    }
+    .btn {
+      padding: 10px 18px;
+      border: none;
+      border-radius: 7px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-success { background: #166534; color: #fff; }
+    .btn-success:hover { background: #14532d; }
+    .btn-outline {
+      background: #fff;
+      color: var(--primary);
+      border: 1px solid var(--primary);
+    }
+    .btn-outline:hover { background: #eef4fb; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .status-msg {
+      margin-top: 12px;
+      padding: 10px 14px;
+      border-radius: 7px;
+      font-size: 0.88rem;
+      display: none;
+    }
+    .status-info { display: block; background: #e0f2fe; color: #075985; border: 1px solid #bae6fd; }
+    .status-ok { display: block; background: var(--green-bg); color: var(--green-txt); border: 1px solid #bbf7d0; }
+    .status-warn { display: block; background: var(--amber-bg); color: var(--amber-txt); border: 1px solid #fde68a; }
+    .status-err { display: block; background: var(--red-bg); color: var(--red-txt); border: 1px solid #fecaca; }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .kpi {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      text-align: center;
+    }
+    .kpi .val { font-size: 1.25rem; font-weight: 700; color: var(--primary); }
+    .kpi .lbl { font-size: 0.75rem; color: var(--muted); }
+    .kpi.danger .val { color: var(--red-txt); }
+    .kpi.ok .val { color: var(--green-txt); }
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+    th {
+      background: var(--primary);
+      color: #fff;
+      padding: 9px 8px;
+      text-align: center;
+      white-space: nowrap;
+      font-weight: 600;
+    }
+    td {
+      padding: 6px 8px;
+      border-bottom: 1px solid #e5e7eb;
+      text-align: center;
+    }
+    td.name-col { text-align: left; min-width: 210px; }
+    tbody tr:nth-child(even) { background: #f8fafc; }
+    td input, td select {
+      width: 100%;
+      border: 1px solid transparent;
+      background: transparent;
+      padding: 3px 5px;
+      font-size: 0.85rem;
+      text-align: center;
+      border-radius: 4px;
+    }
+    td.name-col input { text-align: left; }
+    td input:focus, td select:focus {
+      outline: none;
+      border-color: var(--accent);
+      background: #fff;
+    }
+    .badge-red { background: var(--red-bg); color: var(--red-txt); font-weight: 700; border-radius: 4px; padding: 2px 6px; display: inline-block; }
+    .badge-green { background: var(--green-bg); color: var(--green-txt); font-weight: 700; border-radius: 4px; padding: 2px 6px; display: inline-block; }
+    .badge-gray { background: #e2e8f0; color: #334155; font-weight: 600; border-radius: 4px; padding: 2px 6px; display: inline-block; }
+    .input-warn { border-color: #d97706 !important; background: #fffbeb !important; box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.15); }
+    .input-ok { border-color: #16a34a !important; background: #f0fdf4 !important; box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.12); }
+    .bim-hint { display: block; font-size: 0.74rem; margin-top: 4px; font-weight: 600; line-height: 1.3; }
+    .bim-hint.warn { color: var(--amber-txt); }
+    .bim-hint.ok { color: var(--green-txt); }
+    .hidden { display: none !important; }
+    .small-note { font-size: 0.8rem; color: var(--muted); margin-top: 6px; }
+    /* === Aba 3: Relatório de Retenção (.doc) — estilos isolados === */
+    .ret-section-label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 700; margin-bottom: 6px; }
+    .ret-field textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.9rem;
+      font-family: inherit;
+      color: var(--text);
+      background: #fff;
+      resize: vertical;
+      line-height: 1.45;
+    }
+    .ret-field textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px rgba(44, 82, 130, 0.12); }
+    .ret-search-row { display: flex; gap: 8px; align-items: stretch; }
+    .ret-search-row input { flex: 1; }
+    .ret-matches {
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+    .ret-match-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 11px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: #f8fafc;
+      cursor: pointer;
+      text-align: left;
+      font-size: 0.85rem;
+      color: var(--text);
+      transition: 0.15s;
+      width: 100%;
+    }
+    .ret-match-item:hover { border-color: var(--primary); background: #eef4fb; }
+    .ret-match-item.selected { border-color: var(--primary); background: #e0edfb; font-weight: 600; }
+    .ret-selected-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 7px;
+      padding: 4px 10px;
+      border-radius: 99px;
+      background: #eef4fb;
+      border: 1px solid #bfdbfe;
+      color: var(--primary);
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .ret-reason-card {
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #f4f8fb;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      transition: 0.15s;
+    }
+    .ret-reason-card.checked {
+      border-color: var(--primary);
+      background: #ebf2f7;
+      box-shadow: 0 0 0 2px rgba(30, 58, 95, 0.1);
+    }
+    .ret-reason-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .ret-reason-head label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      color: #1b365d;
+      cursor: pointer;
+      font-size: 0.94rem;
+    }
+    .ret-reason-head input[type="checkbox"],
+    .ret-check-row input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: #1b365d;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .ret-reason-body { margin-top: 8px; }
+    .ret-reason-body textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e0;
+      border-radius: 6px;
+      font-size: 0.86rem;
+      font-family: inherit;
+      line-height: 1.45;
+      color: #1f2937;
+      background: #fff;
+      resize: vertical;
+    }
+    .ret-reset-link {
+      background: none;
+      border: none;
+      color: var(--accent);
+      font-size: 0.76rem;
+      cursor: pointer;
+      text-decoration: underline;
+      padding: 0;
+    }
+    .ret-suggest-tag {
+      font-size: 0.72rem;
+      background: var(--amber-bg);
+      color: var(--amber-txt);
+      border: 1px solid #fde68a;
+      border-radius: 99px;
+      padding: 1px 8px;
+      font-weight: 700;
+    }
+    .ret-check-list { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+    .ret-check-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      font-size: 0.9rem;
+      color: var(--text);
+      line-height: 1.4;
+    }
+    .ret-check-row label { cursor: pointer; }
+    .ret-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+    .ret-doc-preview-wrap {
+      background: #cbd5e1;
+      padding: 20px;
+      border-radius: 8px;
+      margin-top: 14px;
+      overflow-x: auto;
+    }
+    .ret-a4-sheet {
+      width: 210mm;
+      max-width: 100%;
+      min-height: 220mm;
+      margin: 0 auto;
+      background: #fff;
+      padding: 18mm 20mm;
+      box-shadow: 0 4px 18px rgba(15, 23, 42, 0.18);
+      font-family: Calibri, Arial, sans-serif;
+      color: #000;
+      box-sizing: border-box;
+    }
+    .ret-loaded-badge {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: var(--green-bg);
+      color: var(--green-txt);
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .ret-badge-amber { background: var(--amber-bg); color: var(--amber-txt); font-weight: 700; border-radius: 4px; padding: 2px 6px; display: inline-block; }
+
+    /* === MELHORIAS PARA DISPOSITIVOS MÓVEIS (v13) === */
+    .table-wrap {
+      -webkit-overflow-scrolling: touch;
+    }
+    .ret-doc-preview-wrap {
+      -webkit-overflow-scrolling: touch;
+    }
+    .ret-search-row {
+      flex-wrap: wrap;
+    }
+    .ret-search-row input {
+      min-width: 180px;
+      flex: 1 1 200px;
+    }
+    .ret-match-item {
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    @media (max-width: 640px) {
+      body {
+        padding: 10px 8px 40px;
+      }
+      header {
+        padding: 16px 14px;
+        border-radius: 10px;
+      }
+      header h1 {
+        font-size: 1.25rem;
+      }
+      .card {
+        padding: 14px 12px;
+        border-radius: 10px;
+      }
+      .mode-tabs {
+        gap: 6px;
+      }
+      .mode-tab {
+        flex: 1 1 100%;
+        text-align: center;
+        padding: 11px 12px;
+        font-size: 0.9rem;
+      }
+      .grid-2, .grid-4, .ret-grid-3 {
+        grid-template-columns: 1fr;
+        gap: 10px;
+      }
+      .kpi-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 8px;
+      }
+      .kpi-value {
+        font-size: 1.25rem;
+      }
+      /* Evita zoom automático no Safari (iOS) ao tocar em campos */
+      input[type="text"],
+      input[type="number"],
+      input[type="date"],
+      input[type="search"],
+      select,
+      textarea {
+        font-size: 16px !important;
+      }
+      .btn {
+        width: 100%;
+        justify-content: center;
+        padding: 12px 14px;
+      }
+      .ret-search-row {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .ret-search-row .btn {
+        width: 100%;
+      }
+      .ret-doc-preview-wrap {
+        padding: 10px 6px;
+      }
+      .ret-a4-sheet {
+        width: 100%;
+        min-height: auto;
+        padding: 14px 12px;
+        font-size: 0.92rem;
+      }
+      .actions, .btn-row {
+        flex-direction: column;
+        align-items: stretch;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Consolidador de Diário de Classe Bimestral <span style="font-size:0.75rem;background:rgba(255,255,255,0.2);padding:2px 8px;border-radius:99px;vertical-align:middle;font-weight:600">v14</span></h1>
+      <p>Converta PDFs de diário (página 1) para planilhas Excel (.xlsx) formatadas com indicadores, AutoFiltro, formatação condicional e Consolidado Anual automático.</p>
+    </header>
+
+    <div class="mode-tabs">
+      <button type="button" class="mode-btn active" id="btnModeNew" onclick="setMode('new')">
+        <strong>1. Novo Diário (1º Bimestre)</strong>
+        <span>Anexe o PDF do diário e gere o primeiro arquivo .xlsx com Resumo + Consolidado Anual.</span>
+      </button>
+      <button type="button" class="mode-btn" id="btnModeUpdate" onclick="setMode('update')">
+        <strong>2. Atualizar XLSX (2º, 3º ou 4º Bimestre)</strong>
+        <span>Anexe o .xlsx anterior + o novo PDF bimestral para adicionar a nova aba e atualizar o Consolidado Anual.</span>
+      </button>
+      <button type="button" class="mode-btn" id="btnModeReport" onclick="setMode('report')">
+        <strong>3. Relatório de Retenção (.doc)</strong>
+        <span>Anexe o .xlsx da turma, busque o estudante e gere o Relatório Pedagógico em .doc baseado no modelo.</span>
+      </button>
+    </div>
+
+    <div class="card" id="converterInputCard">
+      <h2>Arquivos de Entrada</h2>
+      <div class="grid-2">
+        <div class="drop-box hidden" id="prevXlsxBox">
+          <label for="inputPrevXlsx">Planilha Anterior (.xlsx)</label>
+          <span class="small-note">Preserva automaticamente todas as abas de bimestres anteriores.</span>
+          <input type="file" id="inputPrevXlsx" accept=".xlsx" onchange="handlePrevXlsxSelected()" />
+        </div>
+        <div class="drop-box">
+          <label for="inputPdf">PDF do Diário Bimestral (Página 1)</label>
+          <span class="small-note">O leitor analisa apenas a página 1 para extrair alunos, notas, faltas e status RM/TR.</span>
+          <input type="file" id="inputPdf" accept=".pdf" />
+        </div>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="btn btn-primary" onclick="processFiles()">Ler e Processar Arquivos</button>
+        <button type="button" class="btn btn-outline" onclick="addEmptyRow()">+ Adicionar Aluno Manualmente</button>
+      </div>
+      <div id="statusBox" class="status-msg"></div>
+    </div>
+
+    <div class="card" id="metaCard">
+      <h2>Dados do Cabeçalho (Extraídos da Página 1 — Editável)</h2>
+      <div class="grid-4">
+        <div class="field">
+          <label for="metaBim">Bimestre</label>
+          <select id="metaBim" onchange="syncMetaFromInputs(); updateBimConflictUI();">
+            <option value="1">1º Bimestre</option>
+            <option value="2">2º Bimestre</option>
+            <option value="3">3º Bimestre</option>
+            <option value="4">4º Bimestre</option>
+          </select>
+          <span id="bimConflictWarn" class="bim-hint hidden"></span>
+        </div>
+        <div class="field">
+          <label>Turma</label>
+          <input type="text" id="metaTurma" placeholder="Ex: 6º Ano C" oninput="syncMetaFromInputs()" />
+        </div>
+        <div class="field">
+          <label>Disciplina</label>
+          <input type="text" id="metaDisciplina" value="História" oninput="syncMetaFromInputs()" />
+        </div>
+        <div class="field">
+          <label>Aulas Dadas no Bimestre</label>
+          <input type="number" id="metaAulasDadas" min="1" max="200" placeholder="Extraído do PDF" oninput="syncMetaFromInputs(); updateAulasHighlights(); renderPreview();" />
+        </div>
+        <div class="field">
+          <label>Aulas Previstas</label>
+          <input type="number" id="metaAulasPrev" min="1" max="200" placeholder="Extraído do PDF" oninput="syncMetaFromInputs(); updateAulasHighlights();" />
+        </div>
+        <div class="field">
+          <label>Escola</label>
+          <input type="text" id="metaEscola" placeholder="Ex: EMEB Coronel Vaz" oninput="syncMetaFromInputs()" />
+        </div>
+        <div class="field">
+          <label>Ano Letivo</label>
+          <input type="number" id="metaAno" value="2026" oninput="syncMetaFromInputs()" />
+        </div>
+        <div class="field">
+          <label>Abas Anteriores Carregadas</label>
+          <input type="text" id="metaPrevTabs" value="Nenhuma" readonly />
+        </div>
+      </div>
+    </div>
+
+    <div class="card" id="previewCard">
+      <h2>Prévia Editável do Bimestre & Indicadores da Turma</h2>
+      <div class="kpi-grid" id="kpiGrid"></div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>N.º</th>
+              <th>Aluno</th>
+              <th>Nota Bim.</th>
+              <th>Faltas (PDF)</th>
+              <th>Faltas Justif.</th>
+              <th>Faltas Não Justif.</th>
+              <th>% Falta Líq.</th>
+              <th>% Freq. Líq.</th>
+              <th>Situação</th>
+              <th>Risco Falta</th>
+              <th>Risco Nota</th>
+              <th>Ação</th>
+            </tr>
+          </thead>
+          <tbody id="previewBody"></tbody>
+        </table>
+      </div>
+      <p class="small-note">Dica: se algum número ou nome do PDF precisar de ajuste, edite diretamente na tabela acima antes de gerar o Excel.</p>
+      <div class="actions">
+        <button type="button" class="btn btn-success" id="btnExport" onclick="exportExcel()">Gerar e Baixar Excel (.xlsx)</button>
+      </div>
+    </div>
+
+    <div id="reportSection" class="hidden">
+      <div class="card">
+        <h2>1. Planilha de Origem (.xlsx)</h2>
+        <div class="drop-box">
+          <label for="retInputXlsx">Arquivo XLSX da Turma (Consolidado / Resumos Bimestrais)</label>
+          <span class="small-note">Lê tanto planilhas geradas por este aplicativo quanto modelos com abas "Resumo 1º–4º Bim" ou "Consolidado Anual" (inclusive fórmulas sem cache).</span>
+          <input type="file" id="retInputXlsx" accept=".xlsx" onchange="retHandleXlsxSelected()" />
+          <div id="retLoadedBadge" class="hidden"></div>
+        </div>
+        <div id="retStatusBox" class="status-msg"></div>
+      </div>
+
+      <div class="card">
+        <h2>2. Busca do Estudante e Cabeçalho do Relatório (Editável)</h2>
+        <div class="field" style="margin-bottom:14px;">
+          <label for="retEstudante">Estudante (digite o 1º e 2º nome para buscar no XLSX — ou edite livremente)</label>
+          <div class="ret-search-row">
+            <input type="text" id="retEstudante" placeholder="Ex: Enzo Emanuel ou Ana Beatriz" oninput="retSearchStudent(false)" onkeydown="if(event.key==='Enter'){event.preventDefault();retSearchStudent(true);}" />
+            <button type="button" class="btn btn-primary" onclick="retSearchStudent(true)">Buscar no XLSX</button>
+          </div>
+          <div id="retSelectedBadge" class="hidden"></div>
+          <div id="retMatchList" class="ret-matches hidden"></div>
+        </div>
+
+        <div class="ret-grid-3">
+          <div class="field">
+            <label for="retTurma">Turma</label>
+            <input type="text" id="retTurma" placeholder="Ex: 8º Ano C" oninput="retRefreshPreviewIfOpen()" />
+          </div>
+          <div class="field">
+            <label for="retDisciplina">Disciplina</label>
+            <input type="text" id="retDisciplina" value="História" oninput="retSyncDefaultTexts(); retRefreshPreviewIfOpen();" />
+          </div>
+          <div class="field">
+            <label for="retAno">Ano Letivo</label>
+            <input type="number" id="retAno" value="2026" min="2000" max="2100" oninput="retSyncDefaultTexts(); retRefreshPreviewIfOpen();" />
+          </div>
+          <div class="field">
+            <label for="retProfessor">Professor</label>
+            <input type="text" id="retProfessor" value="Edimar dos Santos Coscolin (PEB 2)" oninput="retRefreshPreviewIfOpen()" />
+          </div>
+          <div class="field">
+            <label for="retData">Data do Relatório</label>
+            <input type="date" id="retData" oninput="retRefreshPreviewIfOpen()" />
+          </div>
+          <div class="field">
+            <label for="retEscola">Escola (cabeçalho)</label>
+            <input type="text" id="retEscola" value="EMEB PAULO FREIRE" oninput="retRefreshPreviewIfOpen()" />
+          </div>
+        </div>
+        <p class="small-note">Dica: ao carregar o arquivo .xlsx, Turma, Disciplina, Ano Letivo e Escola são preenchidos automaticamente quando encontrados na planilha, mas permanecem editáveis. Deixe o campo Data vazio se preferir manter linhas em branco (____ / ____ / ____) no documento.</p>
+      </div>
+
+      <div class="card">
+        <h2>3. Síntese de Desempenho Anual (Dados Extraídos do XLSX)</h2>
+        <div class="kpi-grid" id="retKpiGrid">
+          <div class="kpi"><div class="val">—</div><div class="lbl">Média Final</div></div>
+          <div class="kpi"><div class="val">—</div><div class="lbl">Aulas Dadas no Ano</div></div>
+          <div class="kpi"><div class="val">—</div><div class="lbl">Faltas Líquidas (F − FJ)</div></div>
+          <div class="kpi"><div class="val">—</div><div class="lbl">Frequência Líquida</div></div>
+          <div class="kpi"><div class="val" style="font-size:0.95rem;">—</div><div class="lbl">Situação Indicada</div></div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Bimestre</th>
+                <th>Aulas Dadas</th>
+                <th>Nota Bimestral</th>
+                <th>Faltas (PDF)</th>
+                <th>Faltas Justif.</th>
+                <th>Faltas Líquidas (F − FJ)</th>
+                <th>Situação / Alerta</th>
+              </tr>
+            </thead>
+            <tbody id="retBimBody">
+              <tr><td colspan="7" style="color:#64748b;padding:16px;">Anexe o arquivo .xlsx e busque um estudante para preencher automaticamente a tabela bimestral.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="small-note" id="retCalcNote">Critérios de referência: Nota mínima de aprovação = 5,0 | Frequência mínima legal (LDB, Lei nº 9.394/1996) = 75% (limite de 25% de faltas não justificadas).</p>
+      </div>
+
+      <div class="card">
+        <h2>4. Motivos da Retenção, Intervenções e Observações</h2>
+
+        <div class="ret-section-label">Análise Pedagógica e Motivos da Retenção (textos prontos do modelo)</div>
+        <p class="small-note" style="margin-top:0;margin-bottom:10px;">Selecione o(s) motivo(s) correspondente(s) ao caso do(a) estudante. No relatório .doc, serão exibidos apenas os textos dos itens selecionados (sem título nem caixinha). Você pode editar os textos diretamente antes de gerar o arquivo.</p>
+
+        <div class="ret-reason-card" id="retCard_rendimento">
+          <div class="ret-reason-head">
+            <label>
+              <input type="checkbox" id="retChk_rendimento" onchange="retOnReasonToggle('rendimento')" />
+              Por Insuficiência de Rendimento
+              <span class="ret-suggest-tag hidden" id="retSug_rendimento">Sugerido pelo XLSX</span>
+            </label>
+            <button type="button" class="ret-reset-link" onclick="retResetReasonText('rendimento')">Restaurar texto padrão</button>
+          </div>
+          <div class="ret-reason-body">
+            <textarea id="retTxt_rendimento" rows="3" oninput="this.dataset.edited='1'; retRefreshPreviewIfOpen();"></textarea>
+          </div>
+        </div>
+
+        <div class="ret-reason-card" id="retCard_infrequencia">
+          <div class="ret-reason-head">
+            <label>
+              <input type="checkbox" id="retChk_infrequencia" onchange="retOnReasonToggle('infrequencia')" />
+              Por Infrequência (Acima de 25%)
+              <span class="ret-suggest-tag hidden" id="retSug_infrequencia">Sugerido pelo XLSX</span>
+            </label>
+            <button type="button" class="ret-reset-link" onclick="retResetReasonText('infrequencia')">Restaurar texto padrão</button>
+          </div>
+          <div class="ret-reason-body">
+            <textarea id="retTxt_infrequencia" rows="3" oninput="this.dataset.edited='1'; retRefreshPreviewIfOpen();"></textarea>
+          </div>
+        </div>
+
+        <div class="ret-reason-card" id="retCard_duplo">
+          <div class="ret-reason-head">
+            <label>
+              <input type="checkbox" id="retChk_duplo" onchange="retOnReasonToggle('duplo')" />
+              Por Risco Duplo (Rendimento e Frequência)
+              <span class="ret-suggest-tag hidden" id="retSug_duplo">Sugerido pelo XLSX</span>
+            </label>
+            <button type="button" class="ret-reset-link" onclick="retResetReasonText('duplo')">Restaurar texto padrão</button>
+          </div>
+          <div class="ret-reason-body">
+            <textarea id="retTxt_duplo" rows="3" oninput="this.dataset.edited='1'; retRefreshPreviewIfOpen();"></textarea>
+          </div>
+        </div>
+
+        <div class="ret-check-row" style="margin-bottom:18px;margin-top:4px;">
+          <input type="checkbox" id="retIncludeUnchecked" onchange="retRefreshPreviewIfOpen()" />
+          <label for="retIncludeUnchecked" style="font-size:0.84rem;color:#475569;">Incluir também no arquivo .doc os motivos não selecionados (com título e caixinha em branco ☐)</label>
+        </div>
+
+        <div class="ret-section-label">Intervenções e Acompanhamentos Realizados</div>
+        <p class="small-note" style="margin-top:0;margin-bottom:8px;">Apenas os itens selecionados aparecerão no relatório (sem caixinha de seleção). Se nenhum item for marcado, a seção 3 não será exibida.</p>
+        <div class="ret-check-list" style="margin-bottom:18px;">
+          <div class="ret-check-row">
+            <input type="checkbox" id="retInt1" onchange="retRefreshPreviewIfOpen()" />
+            <label for="retInt1">Reavaliação e atividades de recuperação contínua e paralela (listas de reforço, retomada de conteúdos essenciais e revisões orientadas).</label>
+          </div>
+          <div class="ret-check-row">
+            <input type="checkbox" id="retInt2" onchange="retRefreshPreviewIfOpen()" />
+            <label for="retInt2">Atendimento individualizado em sala para esclarecimento de dúvidas e adaptação de estratégias de leitura/registro.</label>
+          </div>
+          <div class="ret-check-row">
+            <input type="checkbox" id="retInt3" onchange="retRefreshPreviewIfOpen()" />
+            <label for="retInt3">Registro bimestral em Conselho de Classe e encaminhamento à coordenação/gestão escolar para acompanhamento de frequência.</label>
+          </div>
+          <div class="ret-check-row" style="flex-direction:column;gap:6px;">
+            <div style="display:flex;align-items:flex-start;gap:9px;">
+              <input type="checkbox" id="retInt4" onchange="retRefreshPreviewIfOpen()" />
+              <label for="retInt4">Comunicação/convocação dos responsáveis pela equipe escolar.</label>
+            </div>
+            <div class="field" style="margin-left:25px;max-width:440px;width:100%;">
+              <input type="text" id="retDatasResp" placeholder="Datas (opcional — ex: 14/05/2026, 22/09/2026)" oninput="retRefreshPreviewIfOpen()" />
+            </div>
+          </div>
+        </div>
+
+        <div class="field ret-field">
+          <div class="ret-section-label">Observações Adicionais do(a) Professor(a) — Opcional</div>
+          <label for="retObsLivre" style="font-weight:400;">Campo livre (não obrigatório). Se preenchido, será inserido dentro da caixa de texto da seção "2. Análise Pedagógica e Motivos da Retenção" no relatório .doc.</label>
+          <textarea id="retObsLivre" rows="4" placeholder="Ex: Registre particularidades do acompanhamento pedagógico, evolução observada, justificativas ou encaminhamentos..." oninput="retRefreshPreviewIfOpen()"></textarea>
+        </div>
+
+        <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);">
+          <div class="ret-section-label">Assinaturas no Relatório</div>
+          <div class="ret-check-list" style="flex-direction:row;flex-wrap:wrap;gap:14px 24px;margin-bottom:4px;">
+            <div class="ret-check-row">
+              <input type="checkbox" id="retSigDocente" checked onchange="retRefreshPreviewIfOpen()" />
+              <label for="retSigDocente">Incluir assinatura do(a) Docente (Professor)</label>
+            </div>
+            <div class="ret-check-row">
+              <input type="checkbox" id="retSigGestao" checked onchange="retRefreshPreviewIfOpen()" />
+              <label for="retSigGestao">Incluir assinatura da Coordenação / Direção Escolar</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="btn btn-outline" id="btnRetPreview" onclick="retToggleDocPreview()">Visualizar Prévia do Relatório</button>
+          <button type="button" class="btn btn-success" id="btnRetExport" onclick="retExportDoc()">Gerar e Baixar Relatório (.doc)</button>
+        </div>
+
+        <div id="retDocPreviewWrap" class="ret-doc-preview-wrap hidden">
+          <div id="retDocPreviewSheet" class="ret-a4-sheet"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    let currentMode = 'new';
+    let currentStudents = [];
+    let previousBimesters = []; // Array of { bimNum, aulasDadas, aulasPrev, students: [...] }
+    let extractedMeta = { bimNum: 1, bimDetected: false, turma: '', disciplina: 'História', aulasDadas: null, aulasPrev: null, escola: '', ano: '2026', prevTabs: 'Nenhuma', debugFooter: '' };
+    let pdfProcessedOnce = false;
+
+    function parsePosInt(val) {
+      const s = String(val ?? '').trim();
+      if (!s) return null;
+      const n = parseInt(s, 10);
+      return Number.isFinite(n) && n > 0 ? n : null;
+    }
+
+    function updateAulasHighlights() {
+      const elD = document.getElementById('metaAulasDadas');
+      const elP = document.getElementById('metaAulasPrev');
+      if (!elD || !elP) return;
+      elD.classList.toggle('input-warn', pdfProcessedOnce && !parsePosInt(elD.value));
+      elP.classList.toggle('input-warn', pdfProcessedOnce && !parsePosInt(elP.value));
+    }
+
+    function resetExtractedMeta() {
+      extractedMeta.bimNum = 1;
+      extractedMeta.bimDetected = false;
+      extractedMeta.turma = '';
+      extractedMeta.disciplina = 'História';
+      extractedMeta.aulasDadas = null;
+      extractedMeta.aulasPrev = null;
+      extractedMeta.escola = '';
+      extractedMeta.ano = '2026';
+      extractedMeta.debugFooter = '';
+    }
+
+    function syncMetaFromInputs() {
+      const b = document.getElementById('metaBim');
+      if (!b) return;
+      extractedMeta.bimNum = parsePosInt(b.value) || 1;
+      extractedMeta.turma = document.getElementById('metaTurma').value.trim();
+      extractedMeta.disciplina = document.getElementById('metaDisciplina').value.trim() || 'História';
+      extractedMeta.aulasDadas = parsePosInt(document.getElementById('metaAulasDadas').value);
+      extractedMeta.aulasPrev = parsePosInt(document.getElementById('metaAulasPrev').value);
+      extractedMeta.escola = document.getElementById('metaEscola').value.trim();
+      extractedMeta.ano = document.getElementById('metaAno').value.trim() || '2026';
+    }
+
+    function syncInputsFromMeta() {
+      const b = document.getElementById('metaBim');
+      if (!b) return;
+      b.value = String(extractedMeta.bimNum || 1);
+      document.getElementById('metaTurma').value = extractedMeta.turma || '';
+      document.getElementById('metaDisciplina').value = extractedMeta.disciplina || 'História';
+      document.getElementById('metaAulasDadas').value = extractedMeta.aulasDadas ?? '';
+      document.getElementById('metaAulasPrev').value = extractedMeta.aulasPrev ?? '';
+      document.getElementById('metaEscola').value = extractedMeta.escola || '';
+      document.getElementById('metaAno').value = extractedMeta.ano || '2026';
+      document.getElementById('metaPrevTabs').value = extractedMeta.prevTabs || 'Nenhuma';
+      updateAulasHighlights();
+      updateBimConflictUI();
+    }
+
+    function extrairBimestresDeTexto(texto) {
+      return [...String(texto || '').matchAll(/([1-4])[º°o.\s]*bim/gi)]
+        .map(m => parseInt(m[1], 10))
+        .filter(n => n >= 1 && n <= 4);
+    }
+
+    function getBimestresCarregados() {
+      const set = new Set();
+      previousBimesters.forEach(b => {
+        const n = parseInt(b.bimNum, 10);
+        if (n >= 1 && n <= 4) set.add(n);
+      });
+      const prevTabsEl = document.getElementById('metaPrevTabs');
+      if (prevTabsEl) {
+        extrairBimestresDeTexto(prevTabsEl.value).forEach(n => set.add(n));
+      }
+      return Array.from(set).sort((a, b) => a - b);
+    }
+
+    function getProximoBimestre(carregados) {
+      const set = new Set(carregados);
+      for (let b = 1; b <= 4; b++) {
+        if (!set.has(b)) return b;
+      }
+      return null;
+    }
+
+    function sugerirProximoBimestre() {
+      if (currentMode !== 'update') return { carregados: [], proximo: null, allLoaded: false };
+      const carregados = getBimestresCarregados();
+      if (!carregados.length) {
+        updateBimConflictUI();
+        return { carregados, proximo: null, allLoaded: false };
+      }
+
+      const proximo = getProximoBimestre(carregados);
+      if (proximo !== null) {
+        extractedMeta.bimNum = proximo;
+        const bEl = document.getElementById('metaBim');
+        if (bEl) bEl.value = String(proximo);
+        updateBimConflictUI();
+        return { carregados, proximo, allLoaded: false };
+      }
+      updateBimConflictUI();
+      return { carregados, proximo: null, allLoaded: true };
+    }
+
+    function updateBimConflictUI() {
+      const bEl = document.getElementById('metaBim');
+      const hintEl = document.getElementById('bimConflictWarn');
+      if (!bEl || !hintEl) return;
+
+      const carregados = currentMode === 'update' ? getBimestresCarregados() : [];
+      const selecionado = parsePosInt(bEl.value) || 1;
+
+      bEl.classList.remove('input-warn', 'input-ok');
+      hintEl.className = 'bim-hint hidden';
+      hintEl.textContent = '';
+
+      if (currentMode !== 'update' || carregados.length === 0) return;
+
+      if (carregados.includes(selecionado)) {
+        bEl.classList.add('input-warn');
+        hintEl.className = 'bim-hint warn';
+        hintEl.textContent = `Atenção: o ${selecionado}º Bim já existe nas abas anteriores. Gerar agora substituirá essa aba.`;
+      } else {
+        bEl.classList.add('input-ok');
+        hintEl.className = 'bim-hint ok';
+        hintEl.textContent = `Próximo bimestre livre (${selecionado}º Bim). As abas anteriores serão preservadas.`;
+      }
+    }
+
+    async function handlePrevXlsxSelected() {
+      const prevInput = document.getElementById('inputPrevXlsx');
+      const prevFile = prevInput && prevInput.files ? prevInput.files[0] : null;
+      if (!prevFile) {
+        previousBimesters = [];
+        extractedMeta.prevTabs = 'Nenhuma';
+        document.getElementById('metaPrevTabs').value = 'Nenhuma';
+        updateBimConflictUI();
+        return;
+      }
+
+      if (currentMode !== 'update') return;
+
+      showStatus('Lendo abas da planilha anterior...', 'info');
+      try {
+        previousBimesters = await readPreviousXlsx(prevFile);
+        const tabsLabel = previousBimesters.length
+          ? previousBimesters.map(b => `${b.bimNum}º Bim`).join(', ')
+          : 'Nenhuma aba "Resumo Xº Bim" encontrada';
+        extractedMeta.prevTabs = tabsLabel;
+        document.getElementById('metaPrevTabs').value = tabsLabel;
+
+        const sug = sugerirProximoBimestre();
+        if (sug.allLoaded) {
+          showStatus(
+            `Planilha anterior carregada com os 4 bimestres (${tabsLabel}). Confira manualmente qual bimestre deseja substituir antes de gerar o Excel.`,
+            'warn'
+          );
+        } else if (sug.proximo !== null) {
+          showStatus(
+            `Planilha anterior carregada (${tabsLabel}). Campo Bimestre preenchido automaticamente como ${sug.proximo}º Bimestre para preservar as abas existentes. Agora anexe o PDF e clique em "Ler e Processar Arquivos".`,
+            'ok'
+          );
+        } else {
+          showStatus('Planilha lida, mas nenhuma aba no padrão "Resumo Xº Bim" foi encontrada.', 'warn');
+        }
+      } catch (err) {
+        console.error(err);
+        showStatus('Erro ao ler a planilha anterior: ' + err.message, 'err');
+      }
+    }
+
+    function setMode(mode) {
+      currentMode = mode;
+      const isReport = mode === 'report';
+      document.getElementById('btnModeNew').classList.toggle('active', mode === 'new');
+      document.getElementById('btnModeUpdate').classList.toggle('active', mode === 'update');
+      const btnRep = document.getElementById('btnModeReport');
+      if (btnRep) btnRep.classList.toggle('active', isReport);
+
+      const convInput = document.getElementById('converterInputCard');
+      const metaCardEl = document.getElementById('metaCard');
+      const previewCardEl = document.getElementById('previewCard');
+      const reportSec = document.getElementById('reportSection');
+      if (convInput) convInput.classList.toggle('hidden', isReport);
+      if (metaCardEl) metaCardEl.classList.toggle('hidden', isReport);
+      if (previewCardEl) previewCardEl.classList.toggle('hidden', isReport);
+      if (reportSec) reportSec.classList.toggle('hidden', !isReport);
+      if (isReport) return;
+
+      document.getElementById('prevXlsxBox').classList.toggle('hidden', mode === 'new');
+      if (mode === 'new') {
+        previousBimesters = [];
+        extractedMeta.prevTabs = 'Nenhuma';
+        syncInputsFromMeta();
+        showStatus('', '');
+      } else {
+        const prevInput = document.getElementById('inputPrevXlsx');
+        if (prevInput && prevInput.files && prevInput.files[0]) {
+          handlePrevXlsxSelected();
+        } else {
+          updateBimConflictUI();
+          showStatus('', '');
+        }
+      }
+    }
+
+    function showStatus(msg, type) {
+      const box = document.getElementById('statusBox');
+      if (!msg) { box.className = 'status-msg'; box.textContent = ''; return; }
+      box.className = 'status-msg status-' + type;
+      box.textContent = msg;
+    }
+
+    function parseNum(val) {
+      if (val === null || val === undefined || val === '' || val === '-') return null;
+      const n = parseFloat(String(val).replace(',', '.').trim());
+      return isNaN(n) ? null : n;
+    }
+
+    function cleanStudentName(raw) {
+      return String(raw || '')
+        .trim()
+        .replace(/\s+(?:(?:\d+|-|–|RM|TR)(?:\s+(?:\d+|-|–|RM|TR))*)\s*$/i, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function normalizeName(s) {
+      return cleanStudentName(s)
+        .toUpperCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^A-Z0-9]+/g, ' ')
+        .trim();
+    }
+
+    function addEmptyRow() {
+      const nextNum = currentStudents.length ? Math.max(...currentStudents.map(s => Number(s.num) || 0)) + 1 : 1;
+      currentStudents.push({ num: nextNum, nome: '', nota: null, faltas: 0, fj: 0, status: '' });
+      renderPreview();
+    }
+
+    function removeRow(idx) {
+      currentStudents.splice(idx, 1);
+      renderPreview();
+    }
+
+    function updateField(idx, field, value) {
+      if (field === 'nota') currentStudents[idx].nota = parseNum(value);
+      else if (field === 'faltas' || field === 'fj') currentStudents[idx][field] = parseNum(value) || 0;
+      else if (field === 'num') currentStudents[idx].num = parseInt(value, 10) || (idx + 1);
+      else currentStudents[idx][field] = value;
+      renderPreview();
+    }
+
+    function calcStudentMetrics(s, aulasDadas) {
+      const faltas = Number(s.faltas) || 0;
+      const fj = Number(s.fj) || 0;
+      const fnj = Math.max(0, faltas - fj);
+      const hasAulas = Number(aulasDadas) > 0;
+      const aulas = hasAulas ? Number(aulasDadas) : null;
+      const pctFalta = hasAulas ? (fnj / aulas) : null;
+      const pctFreq = hasAulas ? Math.max(0, 1 - pctFalta) : null;
+      const st = String(s.status || '').toUpperCase().trim();
+      const isRM = st === 'RM';
+      const isTR = st === 'TR';
+      const hasNota = s.nota !== null && s.nota !== undefined && s.nota !== '';
+      const notaNum = hasNota ? Number(s.nota) : null;
+
+      let situacao = 'Sem Nota';
+      if (isRM) situacao = 'Remanejado';
+      else if (isTR) situacao = 'Transferido';
+      else if (hasNota) situacao = notaNum >= 5.0 ? 'Na Média' : 'Abaixo da Média';
+
+      const riscoFalta = (!isRM && !isTR && hasAulas)
+        ? (fnj > aulas * 0.25 ? 'Sim' : 'Não')
+        : '-';
+      const riscoNota = (!isRM && !isTR && hasNota && notaNum < 5.0) ? 'Sim' : (!isRM && !isTR && hasNota ? 'Não' : '-');
+
+      return { fnj, pctFalta, pctFreq, situacao, riscoFalta, riscoNota, isRM, isTR, hasNota, notaNum, hasAulas };
+    }
+
+    function renderPreview() {
+      const aulasDadas = parsePosInt(extractedMeta.aulasDadas);
+      const tbody = document.getElementById('previewBody');
+      tbody.innerHTML = '';
+
+      let total = currentStudents.length, ativos = 0, rm = 0, tr = 0;
+      let naMedia = 0, riscoNotaCnt = 0, riscoFaltaCnt = 0, riscoDuploCnt = 0;
+      let sumNota = 0, cntNota = 0, sumFreq = 0, cntFreq = 0;
+
+      currentStudents.forEach((s, idx) => {
+        const m = calcStudentMetrics(s, aulasDadas);
+        if (m.isRM) rm++;
+        else if (m.isTR) tr++;
+        else {
+          ativos++;
+          if (m.pctFreq !== null) {
+            sumFreq += m.pctFreq;
+            cntFreq++;
+          }
+          if (m.hasNota) {
+            sumNota += m.notaNum;
+            cntNota++;
+            if (m.notaNum >= 5.0) naMedia++;
+          }
+          if (m.riscoNota === 'Sim') riscoNotaCnt++;
+          if (m.riscoFalta === 'Sim') riscoFaltaCnt++;
+          if (m.riscoNota === 'Sim' && m.riscoFalta === 'Sim') riscoDuploCnt++;
+        }
+
+        const sitBadge = m.situacao === 'Abaixo da Média' ? 'badge-red'
+          : (m.situacao === 'Na Média' ? 'badge-green' : 'badge-gray');
+        const rfBadge = m.riscoFalta === 'Sim' ? 'badge-red'
+          : (m.riscoFalta === 'Não' ? 'badge-green' : 'badge-gray');
+        const rnBadge = m.riscoNota === 'Sim' ? 'badge-red'
+          : (m.riscoNota === 'Não' ? 'badge-green' : 'badge-gray');
+
+        const trEl = document.createElement('tr');
+        trEl.innerHTML = `
+          <td style="width:52px"><input type="number" value="${s.num}" onchange="updateField(${idx},'num',this.value)"></td>
+          <td class="name-col"><input type="text" value="${(s.nome || '').replace(/"/g,'&quot;')}" onchange="updateField(${idx},'nome',this.value)"></td>
+          <td style="width:78px"><input type="text" value="${s.nota !== null && s.nota !== undefined ? String(s.nota).replace('.',',') : ''}" placeholder="-" onchange="updateField(${idx},'nota',this.value)"></td>
+          <td style="width:70px"><input type="number" min="0" value="${s.faltas || 0}" onchange="updateField(${idx},'faltas',this.value)"></td>
+          <td style="width:70px"><input type="number" min="0" value="${s.fj || 0}" onchange="updateField(${idx},'fj',this.value)"></td>
+          <td><strong>${m.fnj}</strong></td>
+          <td class="${(!m.isRM && !m.isTR && m.pctFalta !== null && m.pctFalta > 0.25) ? 'badge-red' : ''}">${m.pctFalta !== null ? (m.pctFalta * 100).toFixed(1) + '%' : '-'}</td>
+          <td>${m.pctFreq !== null ? (m.pctFreq * 100).toFixed(1) + '%' : '-'}</td>
+          <td>
+            <select onchange="updateField(${idx},'status',this.value)" style="width:auto;min-width:110px">
+              <option value="" ${!m.isRM && !m.isTR ? 'selected' : ''}>${m.situacao !== 'Remanejado' && m.situacao !== 'Transferido' ? m.situacao : 'Ativo'}</option>
+              <option value="RM" ${m.isRM ? 'selected' : ''}>RM (Remanejado)</option>
+              <option value="TR" ${m.isTR ? 'selected' : ''}>TR (Transferido)</option>
+            </select>
+          </td>
+          <td><span class="${rfBadge}">${m.riscoFalta}</span></td>
+          <td><span class="${rnBadge}">${m.riscoNota}</span></td>
+          <td><button type="button" class="btn btn-outline" style="padding:3px 8px;font-size:0.78rem" onclick="removeRow(${idx})">Remover</button></td>
+        `;
+        tbody.appendChild(trEl);
+      });
+
+      const mediaGeral = cntNota ? (sumNota / cntNota).toFixed(2) : '-';
+      const freqMedia = cntFreq ? ((sumFreq / cntFreq) * 100).toFixed(1) + '%' : '-';
+
+      document.getElementById('kpiGrid').innerHTML = `
+        <div class="kpi"><div class="val">${total}</div><div class="lbl">Total na Lista</div></div>
+        <div class="kpi"><div class="val">${ativos}</div><div class="lbl">Ativos</div></div>
+        <div class="kpi"><div class="val">${rm} / ${tr}</div><div class="lbl">RM / TR</div></div>
+        <div class="kpi ok"><div class="val">${naMedia}</div><div class="lbl">Na Média</div></div>
+        <div class="kpi danger"><div class="val">${riscoNotaCnt}</div><div class="lbl">Risco Nota (&lt;5,0)</div></div>
+        <div class="kpi danger"><div class="val">${riscoFaltaCnt}</div><div class="lbl">Risco Falta (&gt;25%)</div></div>
+        <div class="kpi danger"><div class="val">${riscoDuploCnt}</div><div class="lbl">Risco Duplo</div></div>
+        <div class="kpi"><div class="val">${mediaGeral}</div><div class="lbl">Média da Turma</div></div>
+        <div class="kpi"><div class="val">${freqMedia}</div><div class="lbl">Freq. Líquida Média</div></div>
+      `;
+    }
+
+    async function readPreviousXlsx(file) {
+      const buf = await file.arrayBuffer();
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.load(buf);
+      const found = [];
+
+      wb.eachSheet((ws) => {
+        const match = ws.name.match(/Resumo\s*(\d+)[ºo°]?\s*Bim/i);
+        if (!match) return;
+        const bimNum = parseInt(match[1], 10);
+
+        let aulasDadas = null;
+        let aulasPrev = null;
+        let headerRowIdx = -1;
+
+        for (let r = 1; r <= Math.min(15, ws.rowCount); r++) {
+          const row = ws.getRow(r);
+          const rowText = row.values.map(v => String(v && v.result !== undefined ? v.result : (v || ''))).join(' ');
+          const mAulas = rowText.match(/Aulas\s*Dadas\s*[:\-]?\s*(\d+)/i);
+          if (mAulas) aulasDadas = parsePosInt(mAulas[1]);
+          const mPrev = rowText.match(/Aulas\s*Previstas\s*[:\-]?\s*(\d+)/i);
+          if (mPrev) aulasPrev = parsePosInt(mPrev[1]);
+
+          if (aulasDadas === null || aulasPrev === null) {
+            for (let c = 1; c <= Math.min(18, ws.columnCount || 18); c++) {
+              const cv = row.getCell(c).value;
+              const txt = String(cv && cv.result !== undefined ? cv.result : (cv || '')).trim();
+              const nv = row.getCell(c + 1).value;
+              const nextTxt = String(nv && nv.result !== undefined ? nv.result : (nv || '')).trim();
+              if (aulasDadas === null && /^Aulas\s*Dadas\s*[:\-]?$/i.test(txt)) {
+                aulasDadas = parsePosInt(nextTxt);
+              }
+              if (aulasPrev === null && /^Aulas\s*Previstas\s*[:\-]?$/i.test(txt)) {
+                aulasPrev = parsePosInt(nextTxt);
+              }
+            }
+          }
+
+          if (/Aluno/i.test(rowText) && /Nota/i.test(rowText) && headerRowIdx === -1) {
+            headerRowIdx = r;
+          }
+        }
+
+        if (headerRowIdx === -1) return;
+        const students = [];
+        for (let r = headerRowIdx + 1; r <= ws.rowCount; r++) {
+          const row = ws.getRow(r);
+          const getVal = (c) => {
+            const cell = row.getCell(c).value;
+            if (cell && typeof cell === 'object' && cell.result !== undefined) return cell.result;
+            return cell;
+          };
+          const numVal = getVal(1);
+          const nomeVal = String(getVal(2) || '').trim();
+          if (!nomeVal || /total|m[eé]dia|resumo|indicador/i.test(nomeVal)) continue;
+
+          const notaVal = parseNum(getVal(3));
+          const faltasVal = parseNum(getVal(4)) || 0;
+          const fjVal = parseNum(getVal(5)) || 0;
+          const sitVal = String(getVal(9) || '');
+          let status = '';
+          if (/remanejado|rm/i.test(sitVal)) status = 'RM';
+          else if (/transferido|tr/i.test(sitVal)) status = 'TR';
+
+          students.push({
+            num: parseInt(numVal, 10) || (students.length + 1),
+            nome: cleanStudentName(nomeVal),
+            nota: notaVal,
+            faltas: faltasVal,
+            fj: fjVal,
+            status
+          });
+        }
+        if (students.length) {
+          found.push({ bimNum, aulasDadas, aulasPrev, students });
+        }
+      });
+
+      found.sort((a, b) => a.bimNum - b.bimNum);
+      return found;
+    }
+
+    function isAllIdenticalPairs(s) {
+      if (!s || s.length < 4 || s.length % 2 !== 0) return false;
+      for (let i = 0; i < s.length; i += 2) {
+        if (s[i] !== s[i + 1]) return false;
+      }
+      return true;
+    }
+
+    function collapsePairsExact(s) {
+      let out = '';
+      for (let i = 0; i < s.length; i += 2) out += s[i];
+      return out;
+    }
+
+    function cleanDoubledText(txt) {
+      const s = String(txt || '').trim();
+      if (!s) return '';
+      // Só divide ao meio quando tiver >= 4 caracteres (preserva "11", "22", "33", "AA", etc.)
+      if (s.length >= 4 && s.length % 2 === 0) {
+        const half = s.length / 2;
+        const a = s.slice(0, half);
+        const b = s.slice(half);
+        if (a === b) return a;
+      }
+      // Colapsa pares duplicados (ex.: "AAUULLAASS" -> "AULAS", "3344" -> "34")
+      if (isAllIdenticalPairs(s)) {
+        const paired = collapsePairsExact(s);
+        if (!/^\d$/.test(paired)) return paired;
+      }
+      return s;
+    }
+
+    function collapsePairedCompact(compact) {
+      const s = String(compact || '');
+      if (s.length < 6 || s.length % 2 !== 0) return s;
+      let matchPairs = 0;
+      const totalPairs = s.length / 2;
+      for (let i = 0; i < s.length; i += 2) {
+        if (s[i] === s[i + 1]) matchPairs++;
+      }
+      if (matchPairs / totalPairs >= 0.85) {
+        return collapsePairsExact(s);
+      }
+      return s;
+    }
+
+    function unwrapAulasNumber(rawDigits) {
+      let s = String(rawDigits || '').replace(/\D+/g, '');
+      if (!s) return null;
+      // Trata números duplicados colados sem espaço: "3434"->"34", "3344"->"34", "3333"->"33", "120120"->"120"
+      if (s.length === 4 || s.length === 6) {
+        const half = s.length / 2;
+        if (s.slice(0, half) === s.slice(half)) {
+          s = s.slice(0, half);
+        } else if (isAllIdenticalPairs(s)) {
+          s = collapsePairsExact(s);
+        }
+      }
+      const n = parseInt(s, 10);
+      return Number.isFinite(n) && n >= 1 && n <= 200 ? n : null;
+    }
+
+    function unreverseDoubledHeader(txt) {
+      const s = String(txt || '').trim();
+      // Handle doubled/reversed header tokens from educajab PDFs (e.g. aattooNN, ssaattllaaFF, ssaaddaacciiffiittssuuJJ)
+      const pairs = [];
+      for (let i = 0; i < s.length - 1; i += 2) {
+        if (s[i] === s[i + 1]) pairs.push(s[i]);
+      }
+      const collapsed = pairs.length >= 3 ? pairs.join('') : s;
+      return collapsed.split('').reverse().join('').toLowerCase();
+    }
+
+    async function extractPdfPage1(file) {
+      const buf = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+      const page = await pdf.getPage(1);
+      const vp = page.getViewport({ scale: 1.0 });
+      const tc = await page.getTextContent();
+
+      // Convert PDF coordinates to top-down (x, top) using viewport transform (handles rotation/CropBox)
+      // Safe deduplication: 0.85pt for single chars preserves adjacent identical glyphs ("11", "22", "33", "SS", "LL")
+      // while removing Educajab's 0.27pt faux-bold duplicate layer.
+      const rawItems = [];
+      tc.items.forEach(item => {
+        const rawStr = String(item.str || '').trim();
+        if (!rawStr) return;
+        const txt = cleanDoubledText(rawStr);
+        let x, top;
+        if (pdfjsLib && pdfjsLib.Util && typeof pdfjsLib.Util.transform === 'function') {
+          const tx = pdfjsLib.Util.transform(vp.transform, item.transform);
+          x = tx[4];
+          top = tx[5];
+        } else {
+          x = item.transform[4];
+          top = vp.height - item.transform[5];
+        }
+        const dxTol = (rawStr.length === 1 || txt.length === 1) ? 0.85 : 3.5;
+        const isDup = rawItems.some(
+          r => Math.abs(r.x - x) < dxTol && Math.abs(r.top - top) < 1.5 && (r.txt === txt || r.rawStr === rawStr)
+        );
+        if (!isDup) rawItems.push({ x, top, txt, rawStr });
+      });
+
+      // Helper to group text items into true horizontal lines with Y tolerance
+      const groupIntoLines = (items, yTol = 4.0) => {
+        const lines = [];
+        items
+          .slice()
+          .sort((a, b) => (a.top - b.top) || (a.x - b.x))
+          .forEach(item => {
+            let line = lines.find(l => Math.abs(l.top - item.top) <= yTol);
+            if (!line) {
+              line = { top: item.top, items: [] };
+              lines.push(line);
+            }
+            line.items.push(item);
+            line.top = line.items.reduce((acc, it) => acc + it.top, 0) / line.items.length;
+          });
+        lines.forEach(l => l.items.sort((a, b) => a.x - b.x));
+        return lines;
+      };
+
+      // Build line-ordered headerText (prevents float-jitter scrambling)
+      const headerLines = groupIntoLines(rawItems.filter(r => r.top < 110), 3.5);
+      const headerText = headerLines
+        .map(l => l.items.map(it => it.txt).join(' '))
+        .join(' ')
+        .replace(/\s+/g, ' ');
+
+      const mEscola = headerText.match(/EMEB\s+[A-ZÀ-Ú0-9\s]{3,55}/i);
+      if (mEscola) {
+        let esc = mEscola[0].replace(/(FREQU[ÊE]NCIA|AVALIA[ÇC][ÃA]O|TURNO|ANO\/S[ÉE]RIE).*/i, '').trim();
+        esc = cleanDoubledText(esc).replace(/^(.+?)\s+\1$/i, '$1').trim();
+        extractedMeta.escola = esc;
+      }
+
+      const mAno = headerText.match(/ANO\s*[:\-]?\s*(20\d{2})/i);
+      if (mAno) extractedMeta.ano = mAno[1];
+
+      const mBim = headerText.match(/(\d)[ºo°]?\s*BIMESTRE/i);
+      if (mBim) {
+        const bn = parseInt(mBim[1], 10);
+        if (bn >= 1 && bn <= 4) {
+          extractedMeta.bimNum = bn;
+          extractedMeta.bimDetected = true;
+        }
+      }
+
+      const mSerieTurma = headerText.match(/(\d)\s*[ºo°]?\s*ANO\s+([A-Z])\b/i);
+      if (mSerieTurma) {
+        extractedMeta.turma = `${mSerieTurma[1]}º Ano ${mSerieTurma[2].toUpperCase()}`;
+      } else {
+        const mTurma = headerText.match(/Turma\s*[:\-]?\s*([^\n\r|]+)/i);
+        if (mTurma) extractedMeta.turma = mTurma[1].trim().slice(0, 30);
+      }
+
+      const mDisc = headerText.match(/HIST[ÓO]RIA|MATEM[ÁA]TICA|PORTUGU[ÊE]S|L[ÍI]NGUA\s+PORTUGUESA|CI[ÊE]NCIAS|GEOGRAFIA|ARTE|EDUCA[ÇC][ÃA]O\s+F[ÍI]SICA|INGL[ÊE]S|ENSINO\s+RELIGIOSO/i);
+      if (mDisc) extractedMeta.disciplina = mDisc[0].toUpperCase();
+
+      // ---- Robust Footer Extraction: Aulas Dadas & Aulas Previstas ----
+      const extractAulasFromSegment = (segmentItems, labelRegex) => {
+        if (!segmentItems || !segmentItems.length) return null;
+        const dedup = [];
+        segmentItems
+          .slice()
+          .sort((a, b) => a.x - b.x)
+          .forEach(it => {
+            const s = String(it.txt || it.rawStr || '').trim();
+            if (!s) return;
+            const tol = s.length === 1 ? 0.85 : 3.5;
+            if (!dedup.some(d => Math.abs(d.x - it.x) < tol && d.s === s)) {
+              dedup.push({ x: it.x, s });
+            }
+          });
+
+        const compact = dedup.map(d => cleanDoubledText(d.s)).join('').replace(/\s+/g, '');
+        const candidates = [compact];
+        const collapsed = collapsePairedCompact(compact);
+        if (collapsed !== compact) candidates.push(collapsed);
+
+        for (const text of candidates) {
+          const m = text.match(labelRegex);
+          if (m) {
+            const val = unwrapAulasNumber(m[1]);
+            if (val !== null) return val;
+          }
+        }
+        return null;
+      };
+
+      const footerZoneLines = groupIntoLines(rawItems.filter(r => r.top >= vp.height * 0.72), 4.5);
+      const midX = vp.width * 0.5;
+      let detectedDadas = null;
+      let detectedPrev = null;
+      let detectedFooterTop = null;
+      const debugFooter = [];
+
+      footerZoneLines.forEach((line, lineIdx) => {
+        const lineCompactRaw = line.items.map(r => cleanDoubledText(r.txt)).join('').replace(/\s+/g, '');
+        const lineCompact = collapsePairedCompact(lineCompactRaw);
+        const testStr = lineCompactRaw + ' ' + lineCompact;
+
+        if (/AULAS?|DADAS?|PREV/i.test(testStr)) {
+          debugFooter.push(`y=${line.top.toFixed(1)}: ${lineCompactRaw}`);
+          if (detectedFooterTop === null || line.top < detectedFooterTop) {
+            detectedFooterTop = line.top;
+          }
+          const leftItems = line.items.filter(it => it.x < midX);
+          const rightItems = line.items.filter(it => it.x >= midX);
+
+          const reDadas = /AULAS?DADAS?[:.\-=]*(\d{1,6})/i;
+          const rePrev = /AULAS?PREVISTAS?[:.\-=]*(\d{1,6})/i;
+
+          let d = extractAulasFromSegment(leftItems, reDadas);
+          if (d === null) d = extractAulasFromSegment(line.items, reDadas);
+
+          let p = extractAulasFromSegment(rightItems, rePrev);
+          if (p === null) p = extractAulasFromSegment(line.items, rePrev);
+
+          // Stacked layout fallback: label on one footer line, value directly underneath (within 18pt)
+          if (d === null && /AULAS?DADAS?/i.test(testStr) && lineIdx + 1 < footerZoneLines.length) {
+            const nextLine = footerZoneLines[lineIdx + 1];
+            const labelItem = leftItems.find(it => /AULA|DADA/i.test(cleanDoubledText(it.txt)));
+            if (labelItem && nextLine.top - line.top <= 18) {
+              const nearNum = nextLine.items
+                .filter(it => Math.abs(it.x - labelItem.x) <= 75 && /^\d{1,6}$/.test(cleanDoubledText(it.txt).replace(/\s+/g, '')))
+                .map(it => unwrapAulasNumber(cleanDoubledText(it.txt)));
+              if (nearNum.length === 1 && nearNum[0] !== null) d = nearNum[0];
+            }
+          }
+          if (p === null && /AULAS?PREV/i.test(testStr) && lineIdx + 1 < footerZoneLines.length) {
+            const nextLine = footerZoneLines[lineIdx + 1];
+            const labelItem = rightItems.find(it => /AULA|PREV/i.test(cleanDoubledText(it.txt)));
+            if (labelItem && nextLine.top - line.top <= 18) {
+              const nearNum = nextLine.items
+                .filter(it => Math.abs(it.x - labelItem.x) <= 75 && /^\d{1,6}$/.test(cleanDoubledText(it.txt).replace(/\s+/g, '')))
+                .map(it => unwrapAulasNumber(cleanDoubledText(it.txt)));
+              if (nearNum.length === 1 && nearNum[0] !== null) p = nearNum[0];
+            }
+          }
+
+          if (d !== null) detectedDadas = d;
+          if (p !== null) detectedPrev = p;
+        }
+      });
+
+      // Sem fallback cego para números de chamada (ex.: 37), contagem de colunas de dias nem valor fixo 34/30!
+      extractedMeta.aulasDadas = detectedDadas;
+      extractedMeta.aulasPrev = detectedPrev;
+      extractedMeta.debugFooter = debugFooter.join(' | ');
+
+      // Detect start of attendance grid ("DIAS") so name column stops cleanly before the repeated row number
+      const diasHeader = rawItems.find(r => r.top >= 65 && r.top <= 98 && /^DIAS$/i.test(r.txt.trim()));
+      const nameMaxX = diasHeader ? Math.max(150, diasHeader.x - 3) : 235;
+      const tableMaxTop = detectedFooterTop !== null ? (detectedFooterTop - 8) : (vp.height * 0.88);
+
+      // Detect exact X centers of Nota Bimestral, Faltas, and Faltas Justificadas from evaluation header
+      const headerWords = rawItems.filter(r => r.top >= 20 && r.top <= 105 && r.x >= 620);
+      let notaX = null, faltasX = null, fjX = null;
+
+      headerWords.forEach(w => {
+        const norm = (w.txt + ' ' + unreverseDoubledHeader(w.rawStr)).toLowerCase();
+        if (/nota|bimestral/.test(norm) && !/avalia/.test(norm)) notaX = w.x;
+        else if (/justif/.test(norm)) fjX = w.x;
+        else if (/faltas/.test(norm) && !/justif/.test(norm)) faltasX = w.x;
+      });
+
+      // Validate detected header order (Nota < Faltas < Faltas Justificadas); else fallback to last 3 X clusters
+      const evalArea = rawItems.filter(r => r.top >= 96 && r.top <= tableMaxTop && r.x >= 640);
+      const xClusters = [];
+      evalArea.forEach(r => {
+        let c = xClusters.find(cl => Math.abs(cl.center - r.x) < 12);
+        if (!c) {
+          c = { sum: r.x, count: 1, center: r.x };
+          xClusters.push(c);
+        } else {
+          c.sum += r.x;
+          c.count++;
+          c.center = c.sum / c.count;
+        }
+      });
+      xClusters.sort((a, b) => a.center - b.center);
+      const valClusters = xClusters.filter(c => c.center >= 670);
+
+      const headerOrderValid = (
+        notaX !== null && faltasX !== null && fjX !== null &&
+        notaX + 12 <= faltasX && faltasX + 12 <= fjX
+      );
+      if (!headerOrderValid) {
+        if (valClusters.length >= 3) {
+          fjX = valClusters[valClusters.length - 1].center;
+          faltasX = valClusters[valClusters.length - 2].center;
+          notaX = valClusters[valClusters.length - 3].center;
+        } else {
+          if (notaX === null) notaX = 772;
+          if (faltasX === null) faltasX = 795;
+          if (fjX === null) fjX = 817;
+        }
+      }
+
+      // Collect student name rows from left column up to the footer (captures rows #27/#28+ cleanly)
+      const nameItems = rawItems.filter(r => r.top >= 96 && r.top <= tableMaxTop && r.x >= 38 && r.x <= nameMaxX);
+      const rowBuckets = [];
+      nameItems.slice().sort((a, b) => a.top - b.top).forEach(item => {
+        const txtUpper = item.txt.toUpperCase();
+        if (/^(N\.?º|NOME|DOS|ALUNOS|AULAS|DADAS|PREVISTAS|TURMA|DISCIPLINA)/.test(txtUpper)) return;
+        let bucket = rowBuckets.find(b => Math.abs(b.top - item.top) <= 5.5);
+        if (!bucket) {
+          bucket = { top: item.top, items: [] };
+          rowBuckets.push(bucket);
+        }
+        bucket.items.push(item);
+        bucket.top = bucket.items.reduce((acc, it) => acc + it.top, 0) / bucket.items.length;
+      });
+
+      const students = [];
+      rowBuckets.forEach((b) => {
+        const nome = b.items
+          .sort((a, c) => a.x - c.x)
+          .map(it => it.txt)
+          .join(' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+        if (!nome || nome.length < 3 || !/[A-ZÀ-Ú]{2,}/i.test(nome)) return;
+        if (/AULAS?\s*(DADAS|PREVISTAS)/i.test(nome)) return;
+
+        const band = rawItems.filter(r => r.x >= 640 && Math.abs(r.top - b.top) <= 6.5);
+        const bandText = band.map(r => r.txt).join(' ');
+        const evalTokens = band
+          .filter(r => r.x >= 670 && /^(\d+([.,]\d+)?|-|RM|TR)$/i.test(r.txt))
+          .sort((a, c) => a.x - c.x);
+        if (!evalTokens.length) return;
+
+        let status = '';
+        if (/\bRM\b/i.test(bandText)) status = 'RM';
+        else if (/\bTR\b/i.test(bandText)) status = 'TR';
+
+        const pickNearest = (targetX) => {
+          const cands = evalTokens.filter(r => Math.abs(r.x - targetX) <= 13);
+          if (!cands.length) return null;
+          cands.sort((a, c) => Math.abs(a.x - targetX) - Math.abs(c.x - targetX));
+          return cands[0].txt;
+        };
+
+        let rawNota = pickNearest(notaX);
+        let rawFaltas = pickNearest(faltasX);
+        let rawFj = pickNearest(fjX);
+
+        // Positional fallback using the last 3 tokens (Nota, Faltas, FJ) if header X drifted
+        if ((rawNota === null || rawFaltas === null || rawFj === null) && evalTokens.length >= 3) {
+          const tail = evalTokens.slice(-3);
+          if (rawNota === null) rawNota = tail[0].txt;
+          if (rawFaltas === null) rawFaltas = tail[1].txt;
+          if (rawFj === null) rawFj = tail[2].txt;
+        }
+
+        if (!status && (/RM|TR/i.test(String(rawNota)) || /RM|TR/i.test(String(rawFaltas)))) {
+          status = /RM/i.test(bandText) ? 'RM' : 'TR';
+        }
+
+        const nota = (status || rawNota === '-' || rawNota === null) ? null : parseNum(rawNota);
+        const faltas = (status || rawFaltas === '-' || rawFaltas === null) ? 0 : (parseNum(rawFaltas) || 0);
+        const fj = (status || rawFj === '-' || rawFj === null) ? 0 : (parseNum(rawFj) || 0);
+
+        students.push({
+          num: students.length + 1,
+          nome: cleanStudentName(nome),
+          nota,
+          faltas,
+          fj,
+          status
+        });
+      });
+
+      return students;
+    }
+
+    async function processFiles() {
+      const pdfFile = document.getElementById('inputPdf').files[0];
+      const prevFile = document.getElementById('inputPrevXlsx').files[0];
+
+      if (currentMode === 'update' && !prevFile) {
+        showStatus('No modo Atualizar XLSX, anexe primeiro a planilha .xlsx anterior.', 'warn');
+        return;
+      }
+      if (!pdfFile) {
+        showStatus('Anexe o arquivo PDF do diário bimestral.', 'warn');
+        return;
+      }
+
+      showStatus('Lendo página 1 do PDF e processando dados...', 'info');
+      try {
+        if (currentMode === 'update' && prevFile) {
+          previousBimesters = await readPreviousXlsx(prevFile);
+          const tabsLabel = previousBimesters.length
+            ? previousBimesters.map(b => `${b.bimNum}º Bim`).join(', ')
+            : 'Nenhuma aba "Resumo Xº Bim" encontrada';
+          extractedMeta.prevTabs = tabsLabel;
+        } else {
+          previousBimesters = [];
+          extractedMeta.prevTabs = 'Nenhuma';
+        }
+
+        // Sempre limpa os metadados anteriores antes de ler o novo PDF para evitar valores antigos em cache
+        resetExtractedMeta();
+        pdfProcessedOnce = true;
+
+        const extracted = await extractPdfPage1(pdfFile);
+
+        // Proteção contra sobrescrita: usa as abas anteriores para preencher o próximo bimestre livre
+        let bimAutoNote = '';
+        let hasBimWarn = false;
+        if (currentMode === 'update' && previousBimesters.length > 0) {
+          const carregados = getBimestresCarregados();
+          const proximo = getProximoBimestre(carregados);
+
+          if (!extractedMeta.bimDetected) {
+            if (proximo !== null) {
+              extractedMeta.bimNum = proximo;
+              bimAutoNote = ` Bimestre preenchido automaticamente como ${proximo}º Bimestre com base nas abas anteriores (${extractedMeta.prevTabs}).`;
+            } else {
+              hasBimWarn = true;
+              bimAutoNote = ` Atenção: os 4 bimestres já constam na planilha anterior (${extractedMeta.prevTabs}). Confira manualmente qual aba deseja substituir.`;
+            }
+          } else if (carregados.includes(extractedMeta.bimNum)) {
+            const detectedFromPdf = extractedMeta.bimNum;
+            if (proximo !== null) {
+              extractedMeta.bimNum = proximo;
+              hasBimWarn = true;
+              bimAutoNote = ` O cabeçalho do PDF indicou ${detectedFromPdf}º Bimestre, que já existe nas abas anteriores (${extractedMeta.prevTabs}); por segurança, o campo Bimestre foi ajustado automaticamente para ${proximo}º Bimestre. Confira antes de gerar (para substituir o ${detectedFromPdf}º Bim, selecione-o manualmente).`;
+            } else {
+              hasBimWarn = true;
+              bimAutoNote = ` Atenção: todos os 4 bimestres já constam na planilha anterior (${extractedMeta.prevTabs}). Gerar agora substituirá o ${detectedFromPdf}º Bim.`;
+            }
+          }
+        }
+
+        syncInputsFromMeta();
+
+        const prevMissing = previousBimesters.filter(b => b.bimNum !== extractedMeta.bimNum && !parsePosInt(b.aulasDadas));
+        const missingFields = [];
+        if (extractedMeta.aulasDadas === null) missingFields.push('Aulas Dadas');
+        if (extractedMeta.aulasPrev === null) missingFields.push('Aulas Previstas');
+
+        if (extracted.length > 0) {
+          currentStudents = extracted;
+          if (missingFields.length > 0) {
+            const dbg = extractedMeta.debugFooter
+              ? ` Trecho lido do rodapé: [${extractedMeta.debugFooter}].`
+              : ' Nenhum texto contendo "AULAS" foi localizado no rodapé da página 1.';
+            showStatus(
+              `Atenção: ${extracted.length} alunos extraídos, mas não foi possível confirmar automaticamente: ${missingFields.join(' e ')}.${dbg} Preencha manualmente o(s) campo(s) destacado(s) antes de gerar o Excel.${bimAutoNote}`,
+              'warn'
+            );
+          } else if (prevMissing.length > 0) {
+            showStatus(
+              `${extracted.length} alunos extraídos (Aulas Dadas: ${extractedMeta.aulasDadas}, Previstas: ${extractedMeta.aulasPrev}), porém a planilha anterior não informou Aulas Dadas em: ${prevMissing.map(b => b.bimNum + 'º Bim').join(', ')}. Verifique a aba correspondente.${bimAutoNote}`,
+              'warn'
+            );
+          } else if (hasBimWarn) {
+            showStatus(
+              `${extracted.length} alunos extraídos (Aulas Dadas: ${extractedMeta.aulasDadas}, Previstas: ${extractedMeta.aulasPrev}).${bimAutoNote}`,
+              'warn'
+            );
+          } else {
+            showStatus(
+              `Sucesso! ${extracted.length} alunos extraídos da página 1 (Aulas Dadas: ${extractedMeta.aulasDadas}, Previstas: ${extractedMeta.aulasPrev}).${bimAutoNote} Confira na prévia abaixo antes de baixar o Excel.`,
+              'ok'
+            );
+          }
+        } else {
+          showStatus(`O PDF foi lido, mas o layout não bateu automaticamente com as colunas padrão. Use "+ Adicionar Aluno Manualmente" para conferir/lançar ou envie os dados na prévia.${bimAutoNote}`, 'warn');
+        }
+        renderPreview();
+      } catch (err) {
+        console.error(err);
+        showStatus('Erro ao ler os arquivos: ' + err.message, 'err');
+      }
+    }
+
+    function applyBimConditionalFormatting(ws, startRow, endRow, aulasDadas) {
+      const redFill = { type: 'pattern', pattern: 'solid', bgColor: { argb: 'FFFDE2E2' }, fgColor: { argb: 'FFFDE2E2' } };
+      const redFont = { color: { argb: 'FF991B1B' }, bold: true };
+      const greenFill = { type: 'pattern', pattern: 'solid', bgColor: { argb: 'FFDCFCE7' }, fgColor: { argb: 'FFDCFCE7' } };
+      const greenFont = { color: { argb: 'FF166534' }, bold: true };
+
+      const limite = aulasDadas * 0.25;
+
+      // Nota < 5.0 (Col C)
+      ws.addConditionalFormatting({
+        ref: `C${startRow}:C${endRow}`,
+        rules: [
+          { type: 'cellIs', operator: 'lessThan', formulae: ['5'], style: { fill: redFill, font: redFont } },
+          { type: 'cellIs', operator: 'greaterThanOrEqual', formulae: ['5'], style: { fill: greenFill, font: greenFont } }
+        ]
+      });
+      // Faltas Não Justif > 25% aulas dadas (Col F)
+      ws.addConditionalFormatting({
+        ref: `F${startRow}:F${endRow}`,
+        rules: [
+          { type: 'cellIs', operator: 'greaterThan', formulae: [String(limite)], style: { fill: redFill, font: redFont } }
+        ]
+      });
+      // % Falta Líquida > 25% (Col G)
+      ws.addConditionalFormatting({
+        ref: `G${startRow}:G${endRow}`,
+        rules: [
+          { type: 'cellIs', operator: 'greaterThan', formulae: ['0.25'], style: { fill: redFill, font: redFont } }
+        ]
+      });
+      // Situação Bimestral (Col I)
+      ws.addConditionalFormatting({
+        ref: `I${startRow}:I${endRow}`,
+        rules: [
+          { type: 'containsText', operator: 'containsText', text: 'Abaixo da Média', style: { fill: redFill, font: redFont } },
+          { type: 'containsText', operator: 'containsText', text: 'Na Média', style: { fill: greenFill, font: greenFont } }
+        ]
+      });
+      // Risco Falta (Col J) e Risco Nota (Col K)
+      ['J', 'K'].forEach(col => {
+        ws.addConditionalFormatting({
+          ref: `${col}${startRow}:${col}${endRow}`,
+          rules: [
+            { type: 'cellIs', operator: 'equal', formulae: ['"Sim"'], style: { fill: redFill, font: redFont } },
+            { type: 'cellIs', operator: 'equal', formulae: ['"Não"'], style: { fill: greenFill, font: greenFont } }
+          ]
+        });
+      });
+    }
+
+    function styleHeaderRow(row) {
+      row.eachCell((cell) => {
+        cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3A5F' } };
+        cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+        cell.border = {
+          top: { style: 'thin', color: { argb: 'FFB0BEC5' } },
+          bottom: { style: 'thin', color: { argb: 'FFB0BEC5' } },
+          left: { style: 'thin', color: { argb: 'FFB0BEC5' } },
+          right: { style: 'thin', color: { argb: 'FFB0BEC5' } }
+        };
+      });
+    }
+
+    function buildBimesterSheet(wb, bimData, meta) {
+      const sheetName = `Resumo ${bimData.bimNum}º Bim`;
+      const ws = wb.addWorksheet(sheetName, { views: [{ state: 'frozen', ySplit: 6 }] });
+
+      ws.mergeCells('A1:K1');
+      ws.getCell('A1').value = `${meta.escola || 'ESCOLA'} — RESUMO ${bimData.bimNum}º BIMESTRE (${meta.ano})`;
+      ws.getCell('A1').font = { bold: true, size: 14, color: { argb: 'FFFFFFFF' } };
+      ws.getCell('A1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3A5F' } };
+      ws.getCell('A1').alignment = { vertical: 'middle', horizontal: 'center' };
+      ws.getRow(1).height = 28;
+
+      ws.mergeCells('A2:K2');
+      ws.getCell('A2').value = `Turma: ${meta.turma || '-'}  |  Disciplina: ${meta.disciplina || '-'}  |  Aulas Dadas: ${bimData.aulasDadas}  |  Aulas Previstas: ${bimData.aulasPrev}`;
+      ws.getCell('A2').font = { bold: true, size: 10, color: { argb: 'FF1E3A5F' } };
+      ws.getCell('A2').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+      ws.getCell('A2').alignment = { vertical: 'middle', horizontal: 'center' };
+
+      ws.getCell('A4').value = 'PAINEL DE INDICADORES:';
+      ws.getCell('A4').font = { bold: true, size: 10 };
+
+      const headerRowIdx = 6;
+      const headers = [
+        'N.º', 'Aluno', 'Nota Bimestral', 'Faltas (PDF)', 'Faltas Justif.',
+        'Faltas Não Justif.', '% Falta Líquida', '% Freq. Líquida',
+        'Situação Bimestral', 'Risco Falta (>25%)', 'Risco Nota (<5,0)'
+      ];
+      const hRow = ws.getRow(headerRowIdx);
+      hRow.values = headers;
+      hRow.height = 28;
+      styleHeaderRow(hRow);
+
+      const startRow = headerRowIdx + 1;
+      bimData.students.forEach((s, i) => {
+        const r = startRow + i;
+        const row = ws.getRow(r);
+        const isRM = String(s.status || '').toUpperCase() === 'RM';
+        const isTR = String(s.status || '').toUpperCase() === 'TR';
+
+        row.getCell(1).value = s.num;
+        row.getCell(2).value = s.nome;
+        row.getCell(3).value = (s.nota !== null && s.nota !== undefined) ? Number(s.nota) : null;
+        row.getCell(3).numFmt = '0.0';
+        row.getCell(4).value = Number(s.faltas) || 0;
+        row.getCell(5).value = Number(s.fj) || 0;
+        row.getCell(6).value = { formula: `MAX(0,D${r}-E${r})` };
+        row.getCell(7).value = { formula: `IF(${bimData.aulasDadas}>0,F${r}/${bimData.aulasDadas},0)` };
+        row.getCell(7).numFmt = '0.0%';
+        row.getCell(8).value = { formula: `MAX(0,1-G${r})` };
+        row.getCell(8).numFmt = '0.0%';
+
+        if (isRM) {
+          row.getCell(9).value = 'Remanejado';
+          row.getCell(10).value = '-';
+          row.getCell(11).value = '-';
+        } else if (isTR) {
+          row.getCell(9).value = 'Transferido';
+          row.getCell(10).value = '-';
+          row.getCell(11).value = '-';
+        } else {
+          row.getCell(9).value = { formula: `IF(C${r}="","Sem Nota",IF(C${r}>=5,"Na Média","Abaixo da Média"))` };
+          row.getCell(10).value = { formula: `IF(F${r}>${bimData.aulasDadas}*0.25,"Sim","Não")` };
+          row.getCell(11).value = { formula: `IF(C${r}="","-",IF(C${r}<5,"Sim","Não"))` };
+        }
+
+        row.eachCell((cell, colNumber) => {
+          cell.border = {
+            top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+            bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+            left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+            right: { style: 'thin', color: { argb: 'FFE2E8F0' } }
+          };
+          cell.alignment = { vertical: 'middle', horizontal: colNumber === 2 ? 'left' : 'center' };
+        });
+      });
+
+      const endRow = Math.max(startRow, startRow + bimData.students.length - 1);
+
+      // Total / Subtotal row
+      const totRowIdx = endRow + 1;
+      const totRow = ws.getRow(totRowIdx);
+      totRow.getCell(2).value = 'RESUMO DINÂMICO (FILTRO)';
+      totRow.getCell(3).value = { formula: `SUBTOTAL(101,C${startRow}:C${endRow})` };
+      totRow.getCell(3).numFmt = '0.00';
+      totRow.getCell(4).value = { formula: `SUBTOTAL(109,D${startRow}:D${endRow})` };
+      totRow.getCell(5).value = { formula: `SUBTOTAL(109,E${startRow}:E${endRow})` };
+      totRow.getCell(6).value = { formula: `SUBTOTAL(109,F${startRow}:F${endRow})` };
+      totRow.getCell(7).value = { formula: `SUBTOTAL(101,G${startRow}:G${endRow})` };
+      totRow.getCell(7).numFmt = '0.0%';
+      totRow.getCell(8).value = { formula: `SUBTOTAL(101,H${startRow}:H${endRow})` };
+      totRow.getCell(8).numFmt = '0.0%';
+      totRow.font = { bold: true };
+      totRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEDF2F7' } };
+
+      // Fill KPI Panel row 4-5
+      const kpis = [
+        ['B4', 'Total Lista', 'B5', { formula: `COUNTA(B${startRow}:B${endRow})` }],
+        ['C4', 'RM / TR', 'C5', { formula: `COUNTIF(I${startRow}:I${endRow},"Remanejado")+COUNTIF(I${startRow}:I${endRow},"Transferido")` }],
+        ['D4', 'Na Média', 'D5', { formula: `COUNTIF(I${startRow}:I${endRow},"Na Média")` }],
+        ['E4', 'Risco Nota', 'E5', { formula: `COUNTIF(K${startRow}:K${endRow},"Sim")` }],
+        ['F4', 'Risco Falta', 'F5', { formula: `COUNTIF(J${startRow}:J${endRow},"Sim")` }],
+        ['G4', 'Risco Duplo', 'G5', { formula: `COUNTIFS(J${startRow}:J${endRow},"Sim",K${startRow}:K${endRow},"Sim")` }],
+        ['H4', 'Média Turma', 'H5', { formula: `IFERROR(AVERAGE(C${startRow}:C${endRow}),"-")` }],
+        ['I4', 'Freq. Média', 'I5', { formula: `IFERROR(AVERAGE(H${startRow}:H${endRow}),0)` }]
+      ];
+      kpis.forEach(([lCell, lText, vCell, val]) => {
+        ws.getCell(lCell).value = lText;
+        ws.getCell(lCell).font = { size: 9, bold: true, color: { argb: 'FF475569' } };
+        ws.getCell(lCell).alignment = { horizontal: 'center' };
+        ws.getCell(vCell).value = val;
+        ws.getCell(vCell).font = { size: 11, bold: true, color: { argb: 'FF1E3A5F' } };
+        ws.getCell(vCell).alignment = { horizontal: 'center' };
+      });
+      ws.getCell('H5').numFmt = '0.00';
+      ws.getCell('I5').numFmt = '0.0%';
+
+      ws.autoFilter = `A${headerRowIdx}:K${endRow}`;
+      applyBimConditionalFormatting(ws, startRow, endRow, bimData.aulasDadas);
+
+      const widths = [7, 34, 14, 12, 12, 15, 14, 14, 18, 16, 15];
+      widths.forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+    }
+
+    function buildConsolidatedSheet(wb, allBimesters, meta) {
+      const ws = wb.addWorksheet('Consolidado Anual', { views: [{ state: 'frozen', ySplit: 6 }] });
+      const totalAulas = allBimesters.reduce((acc, b) => acc + (Number(b.aulasDadas) || 0), 0);
+
+      // Union of all students by normalized name
+      const map = new Map();
+      allBimesters.forEach((b) => {
+        b.students.forEach((s) => {
+          const key = normalizeName(s.nome);
+          if (!key) return;
+          if (!map.has(key)) {
+            map.set(key, { num: s.num, nome: cleanStudentName(s.nome), status: s.status || '', bims: {} });
+          }
+          const rec = map.get(key);
+          rec.num = s.num || rec.num;
+          if (s.status) rec.status = s.status;
+          rec.bims[b.bimNum] = {
+            nota: s.nota,
+            fnj: Math.max(0, (Number(s.faltas) || 0) - (Number(s.fj) || 0))
+          };
+        });
+      });
+
+      const list = Array.from(map.values()).sort((a, b) => (a.num || 999) - (b.num || 999));
+
+      const bimCols = allBimesters.map(b => b.bimNum);
+      const totalCols = 2 + bimCols.length + 7;
+      const lastColLetter = ws.getColumn(totalCols).letter;
+
+      ws.mergeCells(`A1:${lastColLetter}1`);
+      ws.getCell('A1').value = `${meta.escola || 'ESCOLA'} — CONSOLIDADO ANUAL (${meta.ano})`;
+      ws.getCell('A1').font = { bold: true, size: 14, color: { argb: 'FFFFFFFF' } };
+      ws.getCell('A1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3A5F' } };
+      ws.getCell('A1').alignment = { vertical: 'middle', horizontal: 'center' };
+      ws.getRow(1).height = 28;
+
+      ws.mergeCells(`A2:${lastColLetter}2`);
+      ws.getCell('A2').value = `Turma: ${meta.turma || '-'}  |  Disciplina: ${meta.disciplina || '-'}  |  Bimestres: ${bimCols.map(x => x + 'º').join(', ')}  |  Aulas Dadas Acumuladas: ${totalAulas}`;
+      ws.getCell('A2').font = { bold: true, size: 10, color: { argb: 'FF1E3A5F' } };
+      ws.getCell('A2').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+      ws.getCell('A2').alignment = { vertical: 'middle', horizontal: 'center' };
+
+      const headerRowIdx = 6;
+      const headers = ['N.º', 'Aluno'];
+      bimCols.forEach(bn => headers.push(`Nota ${bn}º Bim`));
+      headers.push('Média Anual', 'Faltas Não Justif. Acum.', '% Falta Líq.', '% Freq. Líq.', 'Situação Anual', 'Risco Falta (>25%)', 'Risco Nota (<5,0)');
+
+      const hRow = ws.getRow(headerRowIdx);
+      hRow.values = headers;
+      hRow.height = 28;
+      styleHeaderRow(hRow);
+
+      const startRow = headerRowIdx + 1;
+      const colMedia = 3 + bimCols.length;
+      const colFnj = colMedia + 1;
+      const colPctFalta = colMedia + 2;
+      const colPctFreq = colMedia + 3;
+      const colSit = colMedia + 4;
+      const colRF = colMedia + 5;
+      const colRN = colMedia + 6;
+
+      list.forEach((rec, i) => {
+        const r = startRow + i;
+        const row = ws.getRow(r);
+        row.getCell(1).value = rec.num;
+        row.getCell(2).value = rec.nome;
+
+        let fnjSum = 0;
+        bimCols.forEach((bn, bi) => {
+          const b = rec.bims[bn];
+          const cIdx = 3 + bi;
+          if (b && b.nota !== null && b.nota !== undefined) {
+            row.getCell(cIdx).value = Number(b.nota);
+            row.getCell(cIdx).numFmt = '0.0';
+          }
+          if (b) fnjSum += b.fnj;
+        });
+
+        const firstNotaLetter = ws.getColumn(3).letter;
+        const lastNotaLetter = ws.getColumn(2 + bimCols.length).letter;
+        const mediaLetter = ws.getColumn(colMedia).letter;
+        const fnjLetter = ws.getColumn(colFnj).letter;
+        const pctFaltaLetter = ws.getColumn(colPctFalta).letter;
+
+        row.getCell(colMedia).value = { formula: `IFERROR(AVERAGE(${firstNotaLetter}${r}:${lastNotaLetter}${r}),"")` };
+        row.getCell(colMedia).numFmt = '0.00';
+        row.getCell(colFnj).value = fnjSum;
+        row.getCell(colPctFalta).value = { formula: `IF(${totalAulas}>0,${fnjLetter}${r}/${totalAulas},0)` };
+        row.getCell(colPctFalta).numFmt = '0.0%';
+        row.getCell(colPctFreq).value = { formula: `MAX(0,1-${pctFaltaLetter}${r})` };
+        row.getCell(colPctFreq).numFmt = '0.0%';
+
+        const st = String(rec.status || '').toUpperCase();
+        if (st === 'RM') {
+          row.getCell(colSit).value = 'Remanejado';
+          row.getCell(colRF).value = '-';
+          row.getCell(colRN).value = '-';
+        } else if (st === 'TR') {
+          row.getCell(colSit).value = 'Transferido';
+          row.getCell(colRF).value = '-';
+          row.getCell(colRN).value = '-';
+        } else {
+          row.getCell(colSit).value = { formula: `IF(${mediaLetter}${r}="","Sem Nota",IF(${mediaLetter}${r}>=5,"Na Média","Abaixo da Média"))` };
+          row.getCell(colRF).value = { formula: `IF(${fnjLetter}${r}>${totalAulas}*0.25,"Sim","Não")` };
+          row.getCell(colRN).value = { formula: `IF(${mediaLetter}${r}="","-",IF(${mediaLetter}${r}<5,"Sim","Não"))` };
+        }
+
+        row.eachCell((cell, cIdx) => {
+          cell.border = {
+            top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+            bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+            left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+            right: { style: 'thin', color: { argb: 'FFE2E8F0' } }
+          };
+          cell.alignment = { vertical: 'middle', horizontal: cIdx === 2 ? 'left' : 'center' };
+        });
+      });
+
+      const endRow = Math.max(startRow, startRow + list.length - 1);
+
+      // Conditional formatting on Consolidado Anual
+      const redFill = { type: 'pattern', pattern: 'solid', bgColor: { argb: 'FFFDE2E2' }, fgColor: { argb: 'FFFDE2E2' } };
+      const redFont = { color: { argb: 'FF991B1B' }, bold: true };
+      const greenFill = { type: 'pattern', pattern: 'solid', bgColor: { argb: 'FFDCFCE7' }, fgColor: { argb: 'FFDCFCE7' } };
+      const greenFont = { color: { argb: 'FF166534' }, bold: true };
+
+      const mL = ws.getColumn(colMedia).letter;
+      const fL = ws.getColumn(colFnj).letter;
+      const pfL = ws.getColumn(colPctFalta).letter;
+      const sL = ws.getColumn(colSit).letter;
+      const rfL = ws.getColumn(colRF).letter;
+      const rnL = ws.getColumn(colRN).letter;
+
+      ws.addConditionalFormatting({
+        ref: `${mL}${startRow}:${mL}${endRow}`,
+        rules: [
+          { type: 'cellIs', operator: 'lessThan', formulae: ['5'], style: { fill: redFill, font: redFont } },
+          { type: 'cellIs', operator: 'greaterThanOrEqual', formulae: ['5'], style: { fill: greenFill, font: greenFont } }
+        ]
+      });
+      ws.addConditionalFormatting({
+        ref: `${fL}${startRow}:${fL}${endRow}`,
+        rules: [{ type: 'cellIs', operator: 'greaterThan', formulae: [String(totalAulas * 0.25)], style: { fill: redFill, font: redFont } }]
+      });
+      ws.addConditionalFormatting({
+        ref: `${pfL}${startRow}:${pfL}${endRow}`,
+        rules: [{ type: 'cellIs', operator: 'greaterThan', formulae: ['0.25'], style: { fill: redFill, font: redFont } }]
+      });
+      ws.addConditionalFormatting({
+        ref: `${sL}${startRow}:${sL}${endRow}`,
+        rules: [
+          { type: 'containsText', operator: 'containsText', text: 'Abaixo da Média', style: { fill: redFill, font: redFont } },
+          { type: 'containsText', operator: 'containsText', text: 'Na Média', style: { fill: greenFill, font: greenFont } }
+        ]
+      });
+      [rfL, rnL].forEach(colL => {
+        ws.addConditionalFormatting({
+          ref: `${colL}${startRow}:${colL}${endRow}`,
+          rules: [
+            { type: 'cellIs', operator: 'equal', formulae: ['"Sim"'], style: { fill: redFill, font: redFont } },
+            { type: 'cellIs', operator: 'equal', formulae: ['"Não"'], style: { fill: greenFill, font: greenFont } }
+          ]
+        });
+      });
+
+      ws.autoFilter = `A${headerRowIdx}:${lastColLetter}${endRow}`;
+
+      ws.getColumn(1).width = 7;
+      ws.getColumn(2).width = 34;
+      for (let c = 3; c <= totalCols; c++) ws.getColumn(c).width = 14;
+    }
+
+    async function exportExcel() {
+      if (!currentStudents.length) {
+        showStatus('Adicione ou extraia pelo menos um aluno antes de gerar o Excel.', 'warn');
+        return;
+      }
+
+      syncMetaFromInputs();
+      pdfProcessedOnce = true;
+      updateAulasHighlights();
+
+      if (!extractedMeta.aulasDadas || extractedMeta.aulasDadas < 1) {
+        showStatus('Informe o número correto de "Aulas Dadas no Bimestre" antes de gerar o Excel.', 'warn');
+        document.getElementById('metaAulasDadas').focus();
+        return;
+      }
+      if (!extractedMeta.aulasPrev || extractedMeta.aulasPrev < 1) {
+        showStatus('Informe o número correto de "Aulas Previstas" antes de gerar o Excel.', 'warn');
+        document.getElementById('metaAulasPrev').focus();
+        return;
+      }
+      if (currentMode === 'update' && previousBimesters.length > 0) {
+        const carregados = getBimestresCarregados();
+        if (carregados.includes(extractedMeta.bimNum)) {
+          const confirma = confirm(
+            `A aba "Resumo ${extractedMeta.bimNum}º Bim" já existe nas abas anteriores carregadas (${extractedMeta.prevTabs}).\n\n` +
+            `Gerar o arquivo agora irá SUBSTITUIR essa aba.\n` +
+            `Deseja continuar mesmo assim?`
+          );
+          if (!confirma) {
+            showStatus(
+              `Exportação cancelada para evitar perda da aba "Resumo ${extractedMeta.bimNum}º Bim". Ajuste o campo Bimestre antes de gerar o Excel.`,
+              'warn'
+            );
+            document.getElementById('metaBim').focus();
+            return;
+          }
+        }
+      }
+
+      const badPrev = previousBimesters.find(b => b.bimNum !== extractedMeta.bimNum && (!b.aulasDadas || b.aulasDadas < 1));
+      if (badPrev) {
+        showStatus(`A aba anterior "Resumo ${badPrev.bimNum}º Bim" não possui "Aulas Dadas" válido no cabeçalho. Corrija a planilha anterior antes de consolidar.`, 'err');
+        return;
+      }
+
+      const meta = {
+        bimNum: extractedMeta.bimNum || 1,
+        turma: (extractedMeta.turma || '').trim(),
+        disciplina: (extractedMeta.disciplina || 'História').trim(),
+        aulasDadas: extractedMeta.aulasDadas,
+        aulasPrev: extractedMeta.aulasPrev,
+        escola: (extractedMeta.escola || '').trim(),
+        ano: (extractedMeta.ano || '2026').trim()
+      };
+
+      const newBim = {
+        bimNum: meta.bimNum,
+        aulasDadas: meta.aulasDadas,
+        aulasPrev: meta.aulasPrev,
+        students: currentStudents.map(s => ({ ...s }))
+      };
+
+      const mergedMap = new Map();
+      previousBimesters.forEach(b => mergedMap.set(b.bimNum, b));
+      mergedMap.set(newBim.bimNum, newBim);
+      const allBimesters = Array.from(mergedMap.values()).sort((a, b) => a.bimNum - b.bimNum);
+
+      const wb = new ExcelJS.Workbook();
+      wb.creator = 'Consolidador de Diário Bimestral';
+      wb.created = new Date();
+
+      allBimesters.forEach(b => buildBimesterSheet(wb, b, meta));
+      buildConsolidatedSheet(wb, allBimesters, meta);
+
+      const buffer = await wb.xlsx.writeBuffer();
+      const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const safeTurma = (meta.turma || 'Turma').replace(/[^a-zA-Z0-9_-]/g, '_');
+      a.href = url;
+      a.download = `Consolidado_${safeTurma}_${meta.ano}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+
+      showStatus(`Arquivo "${a.download}" gerado com ${allBimesters.length} aba(s) bimestral(is) (${allBimesters.map(b => b.bimNum + 'º Bim').join(', ')}) + aba Consolidado Anual!`, 'ok');
+    }
+
+
+    // =========================================================================
+    // ABA 3: RELATÓRIO PEDAGÓGICO DE RETENÇÃO (.doc) — MÓDULO TOTALMENTE ISOLADO
+    // Não altera nem compartilha estado com as abas 1 e 2.
+    // =========================================================================
+    let retWorkbookData = null; // { meta, bimesters: [{bimNum, aulasDadas, aulasPrev}], students: [{num, nome, statusGlobal, bims: {1:{...}}}] }
+    let retSelectedStudent = null;
+    const retMesesPt = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+    const retStopWords = new Set(['DE','DA','DO','DOS','DAS','E']);
+
+    function retGetDefaultReasonText(key) {
+      const ano = (document.getElementById('retAno')?.value || '2026').trim() || '2026';
+      const disc = (document.getElementById('retDisciplina')?.value || 'História').trim() || 'História';
+      if (key === 'rendimento') {
+        return `Ao longo do ano letivo de ${ano}, o(a) estudante apresentou dificuldades persistentes na apropriação das habilidades essenciais de ${disc} previstas para o ano/série segundo a BNCC — especialmente na leitura e interpretação de fontes históricas, compreensão de relações de causalidade e produção escrita de sínteses conceituais. Mesmo após as propostas de recuperação contínua, não atingiu o patamar mínimo de aprendizagem para progressão ao ano seguinte.`;
+      }
+      if (key === 'infrequencia') {
+        return 'O(a) estudante registrou excesso de faltas não justificadas ao longo dos bimestres, ultrapassando o limite de 25% das aulas dadas previsto na LDB (Lei nº 9.394/1996). A descontinuidade na frequência comprometeu o acompanhamento das explicações, das atividades em sala e dos processos avaliativos contínuos.';
+      }
+      return 'A retenção fundamenta-se na combinação de baixa frequência escolar com rendimento insuficiente. As ausências recorrentes dificultaram a recomposição de aprendizagens em sala e inviabilizaram o aproveitamento satisfatório das etapas de recuperação paralela e bimestral.';
+    }
+
+    function retSyncDefaultTexts() {
+      ['rendimento', 'infrequencia', 'duplo'].forEach(key => {
+        const el = document.getElementById('retTxt_' + key);
+        if (el && el.dataset.edited !== '1') {
+          el.value = retGetDefaultReasonText(key);
+        }
+      });
+    }
+
+    function retResetReasonText(key) {
+      const el = document.getElementById('retTxt_' + key);
+      if (!el) return;
+      el.dataset.edited = '';
+      el.value = retGetDefaultReasonText(key);
+      retRefreshPreviewIfOpen();
+    }
+
+    function retOnReasonToggle(key) {
+      const chk = document.getElementById('retChk_' + key);
+      const card = document.getElementById('retCard_' + key);
+      if (card && chk) card.classList.toggle('checked', chk.checked);
+      retRefreshPreviewIfOpen();
+    }
+
+    function retShowStatus(msg, type) {
+      const box = document.getElementById('retStatusBox');
+      if (!box) return;
+      if (!msg) { box.className = 'status-msg'; box.textContent = ''; return; }
+      box.className = 'status-msg status-' + type;
+      box.textContent = msg;
+    }
+
+    function retEscHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function retNorm(str) {
+      return String(str ?? '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-zA-Z0-9\s]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toUpperCase();
+    }
+
+    function retCellVal(val) {
+      if (val === null || val === undefined) return null;
+      if (typeof val === 'object') {
+        if (val.result !== undefined) return val.result;
+        if (Array.isArray(val.richText)) return val.richText.map(p => p.text || '').join('');
+        if (val.text !== undefined) return val.text;
+        return null;
+      }
+      return val;
+    }
+
+    function retParseNum(val) {
+      const raw = retCellVal(val);
+      if (raw === null || raw === undefined) return null;
+      if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
+      const s = String(raw).trim();
+      if (!s || s === '-' || s === '—' || /^(tr|rm|nc|sn|transferido|remanejado)/i.test(s)) return null;
+      const cleaned = s.replace('%', '').replace(',', '.').trim();
+      if (!/^-?\d+(\.\d+)?$/.test(cleaned)) return null;
+      const n = parseFloat(cleaned);
+      return Number.isFinite(n) ? n : null;
+    }
+
+    function retDetectStatusStr(val) {
+      const s = String(retCellVal(val) ?? '').trim().toUpperCase();
+      if (/^RM$|\bREMANEJAD/i.test(s)) return 'RM';
+      if (/^TR$|\bTRANSFERID/i.test(s)) return 'TR';
+      return '';
+    }
+
+    function retRound1(n) {
+      return Math.round((n + Number.EPSILON) * 10) / 10;
+    }
+
+    function retFmt1(n) {
+      if (n === null || n === undefined || !Number.isFinite(n)) return '—';
+      return retRound1(n).toFixed(1).replace('.', ',');
+    }
+
+    function retFmtInt(n) {
+      if (n === null || n === undefined || !Number.isFinite(n)) return '—';
+      return String(Math.round(n));
+    }
+
+    function retTitleCaseEscolaIfGeneric(s) {
+      const t = String(s || '').trim();
+      if (!t || /^ESCOLA$/i.test(t) || /^\[.*\]$/.test(t)) return '';
+      return t;
+    }
+
+    function retExtractMetaFromSheetHeader(rowTexts) {
+      const meta = { escola: '', turma: '', disciplina: '', ano: '' };
+      const joined = rowTexts.filter(Boolean).join(' | ');
+      const a1 = rowTexts[0] || '';
+      const a2 = rowTexts[1] || '';
+
+      // Escola (ex: "EMEB PAULO FREIRE — RESUMO..." ou "EMEB Coronel Vaz | 115 Aulas...")
+      const mEsc = joined.match(/\b((?:EMEB|EMEF|EE|EMEIF|COL[ÉE]GIO|ESCOLA)\s+[^|—\-\n(]+)/i);
+      if (mEsc) {
+        meta.escola = retTitleCaseEscolaIfGeneric(mEsc[1].replace(/\s*:\s*.*$/, '').trim());
+      }
+
+      // Ano (4 dígitos em parênteses ou "Ano Letivo")
+      const mAno = joined.match(/\((\d{4})\)/) || joined.match(/Ano(?:\s*Letivo)?\s*[:\-]?\s*(\d{4})/i);
+      if (mAno) meta.ano = mAno[1];
+
+      // Turma — formato v9.3: "Turma: 8º Ano C |"
+      const mTurmaLbl = a2.match(/Turma\s*[:\-]\s*([^|]+)/i) || joined.match(/Turma\s*[:\-]\s*([^|]+)/i);
+      if (mTurmaLbl && mTurmaLbl[1].trim() !== '-') {
+        meta.turma = mTurmaLbl[1].trim();
+      } else {
+        // Formato MODELO: "DIÁRIO DE CLASSE: 8.º ANO C | HISTÓRIA |" ou "— 8.º ANO C | HISTÓRIA (2026)"
+        const mTurmaPat = a1.match(/([1-9]\.?\s*[º°o]?\s*(?:ANO|S[ÉE]RIE)\s*[A-Z])/i);
+        if (mTurmaPat) meta.turma = mTurmaPat[1].replace(/\s+/g, ' ').trim();
+      }
+
+      // Disciplina — formato v9.3: "Disciplina: História |"
+      const mDiscLbl = a2.match(/Disciplina\s*[:\-]\s*([^|]+)/i) || joined.match(/Disciplina\s*[:\-]\s*([^|]+)/i);
+      if (mDiscLbl && mDiscLbl[1].trim() !== '-') {
+        meta.disciplina = mDiscLbl[1].trim();
+      } else {
+        // Formato MODELO: "| HISTÓRIA |" ou "| HISTÓRIA (2026)"
+        const parts = a1.split('|').map(p => p.trim());
+        for (const p of parts) {
+          if (p && !/bimestre|di[áa]rio|consolidado|emeb|emef|ano\s*[a-z]|turma/i.test(p)) {
+            const clean = p.replace(/\(\d{4}\)/g, '').trim();
+            if (clean.length >= 3 && clean.length <= 40) {
+              meta.disciplina = clean;
+              break;
+            }
+          }
+        }
+      }
+
+      return meta;
+    }
+
+    async function retReadWorkbook(file) {
+      const buf = await file.arrayBuffer();
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.load(buf);
+
+      const meta = { escola: '', turma: '', disciplina: '', ano: '' };
+      const bimestersMap = new Map(); // bimNum -> { bimNum, aulasDadas, aulasPrev }
+      const studentMap = new Map(); // normName -> { num, nome, statusGlobal, bims: { [bimNum]: { nota, faltas, fj, fnj, status, blank, aulasDadas } } }
+
+      const getOrCreateStudent = (nome, num) => {
+        const key = retNorm(nome);
+        if (!key) return null;
+        if (!studentMap.has(key)) {
+          studentMap.set(key, { num: num || (studentMap.size + 1), nome: String(nome).trim(), statusGlobal: '', bims: {} });
+        }
+        const rec = studentMap.get(key);
+        if (num && Number.isFinite(num)) rec.num = num;
+        if (String(nome).trim().length > rec.nome.length) rec.nome = String(nome).trim();
+        return rec;
+      };
+
+      const mergeMeta = (cand) => {
+        if (!meta.escola && cand.escola) meta.escola = cand.escola;
+        if (!meta.turma && cand.turma) meta.turma = cand.turma;
+        if (!meta.disciplina && cand.disciplina) meta.disciplina = cand.disciplina;
+        if (!meta.ano && cand.ano) meta.ano = cand.ano;
+      };
+
+      // PASSO 1: Ler abas "Resumo Xº Bim" (fonte mais fiel e sem depender de fórmulas cacheadas)
+      let resumosFound = 0;
+      wb.eachSheet((ws) => {
+        const mBim = ws.name.match(/Resumo\s*(\d+)[ºo°]?\s*Bim/i);
+        if (!mBim) return;
+        const bimNum = parseInt(mBim[1], 10);
+        if (bimNum < 1 || bimNum > 4) return;
+
+        const topTexts = [];
+        let aulasDadas = null;
+        let aulasPrev = null;
+        let headerRowIdx = -1;
+        let colMap = {};
+
+        for (let r = 1; r <= Math.min(15, ws.rowCount); r++) {
+          const row = ws.getRow(r);
+          const vals = [];
+          const maxC = Math.min(20, Math.max(ws.columnCount || 15, row.cellCount || 15));
+          for (let c = 1; c <= maxC; c++) {
+            const v = retCellVal(row.getCell(c).value);
+            vals.push(v === null || v === undefined ? '' : String(v).trim());
+          }
+          const rowText = vals.filter(Boolean).join(' | ');
+          if (r <= 4 && rowText) topTexts.push(rowText);
+
+          if (aulasDadas === null) {
+            const mAD = rowText.match(/Aulas\s*Dadas\s*[:\-]?\s*(\d+)/i);
+            if (mAD) aulasDadas = parseInt(mAD[1], 10);
+          }
+          if (aulasPrev === null) {
+            const mAP = rowText.match(/Aulas\s*Previstas\s*[:\-]?\s*(\d+)/i);
+            if (mAP) aulasPrev = parseInt(mAP[1], 10);
+          }
+          if (aulasDadas === null || aulasPrev === null) {
+            for (let c = 0; c < vals.length - 1; c++) {
+              if (aulasDadas === null && /^Aulas\s*Dadas\s*[:\-]?$/i.test(vals[c])) {
+                const n = parseInt(vals[c + 1], 10);
+                if (Number.isFinite(n) && n > 0) aulasDadas = n;
+              }
+              if (aulasPrev === null && /^Aulas\s*Previstas\s*[:\-]?$/i.test(vals[c])) {
+                const n = parseInt(vals[c + 1], 10);
+                if (Number.isFinite(n) && n > 0) aulasPrev = n;
+              }
+            }
+          }
+
+          if (headerRowIdx === -1 && vals.some(v => /aluno|nome/i.test(v)) && vals.some(v => /nota/i.test(v))) {
+            headerRowIdx = r;
+            vals.forEach((h, idx) => {
+              const col = idx + 1;
+              const hn = retNorm(h);
+              if (!hn) return;
+              if (!colMap.num && /^N(\s|$)/.test(hn)) colMap.num = col;
+              if (!colMap.nome && (hn.includes('ALUNO') || hn.includes('NOME'))) colMap.nome = col;
+              if (!colMap.nota && hn.includes('NOTA') && hn.includes('BIM')) colMap.nota = col;
+              if (!colMap.nota && /^NOTA$/.test(hn)) colMap.nota = col;
+              if (!colMap.fnj && (hn.includes('NAO JUSTIF') || (hn.includes('FALTA') && hn.includes('LIQ') && !h.includes('%')) || /^FL$/.test(hn))) colMap.fnj = col;
+              if (!colMap.fj && ((hn.includes('FALTA') && hn.includes('JUSTIF') && !hn.includes('NAO')) || /^FJ$/.test(hn))) colMap.fj = col;
+              if (!colMap.faltas && ((hn.includes('FALTAS') && !hn.includes('JUSTIF') && !hn.includes('LIQ') && !h.includes('%')) || hn.includes('FALTAS PDF'))) colMap.faltas = col;
+              if (!colMap.sit && hn.includes('SITUAC')) colMap.sit = col;
+            });
+            // Fallbacks se o cabeçalho de nota ou faltas tiver variação
+            if (!colMap.nota) {
+              vals.forEach((h, idx) => {
+                const hn = retNorm(h);
+                if (!colMap.nota && hn.includes('NOTA') && !hn.includes('RISCO')) colMap.nota = idx + 1;
+              });
+            }
+            if (!colMap.num) colMap.num = 1;
+            if (!colMap.nome) colMap.nome = 2;
+          }
+        }
+
+        if (headerRowIdx === -1 || !colMap.nome) return;
+        resumosFound++;
+        mergeMeta(retExtractMetaFromSheetHeader(topTexts));
+        bimestersMap.set(bimNum, { bimNum, aulasDadas, aulasPrev });
+
+        for (let r = headerRowIdx + 1; r <= ws.rowCount; r++) {
+          const row = ws.getRow(r);
+          const nomeRaw = retCellVal(row.getCell(colMap.nome).value);
+          const nomeStr = String(nomeRaw ?? '').trim();
+          if (!nomeStr || /^(total|m[eé]dia|resumo|indicador|subtotal|observa)/i.test(nomeStr)) continue;
+          if (/M[EÉ]DIA\s*\/\s*TOTAL|RESUMO\s*DIN[AÂ]MICO/i.test(nomeStr)) continue;
+
+          const numVal = retParseNum(row.getCell(colMap.num).value);
+          const notaCell = colMap.nota ? row.getCell(colMap.nota).value : null;
+          const faltasCell = colMap.faltas ? row.getCell(colMap.faltas).value : null;
+          const fjCell = colMap.fj ? row.getCell(colMap.fj).value : null;
+          const fnjCell = colMap.fnj ? row.getCell(colMap.fnj).value : null;
+          const sitCell = colMap.sit ? row.getCell(colMap.sit).value : null;
+
+          const status = retDetectStatusStr(sitCell) || retDetectStatusStr(notaCell) || retDetectStatusStr(faltasCell) || retDetectStatusStr(fnjCell);
+          const notaNum = retParseNum(notaCell);
+          const faltasNum = retParseNum(faltasCell);
+          const fjNum = retParseNum(fjCell);
+          const fnjRawNum = retParseNum(fnjCell);
+
+          const allDash = (notaNum === null) && (faltasNum === null) && (fjNum === null) && (fnjRawNum === null) && !status;
+          let fnjFinal = null;
+          if (!status && !allDash) {
+            if (fnjRawNum !== null) {
+              fnjFinal = Math.max(0, fnjRawNum);
+            } else if (faltasNum !== null || fjNum !== null) {
+              fnjFinal = Math.max(0, (faltasNum || 0) - (fjNum || 0));
+            } else {
+              fnjFinal = 0;
+            }
+          }
+
+          const stu = getOrCreateStudent(nomeStr, numVal ? Math.round(numVal) : null);
+          if (!stu) continue;
+          stu.bims[bimNum] = {
+            bimNum,
+            aulasDadas,
+            nota: status ? null : notaNum,
+            faltas: status || allDash ? null : (faltasNum ?? 0),
+            fj: status || allDash ? null : (fjNum ?? 0),
+            fnj: fnjFinal,
+            status,
+            blank: allDash
+          };
+          if (status) stu.statusGlobal = status;
+        }
+      });
+
+      // PASSO 2: Complementar metadados / fallback se não houver abas "Resumo Xº Bim"
+      wb.eachSheet((ws) => {
+        if (!/Consolidado/i.test(ws.name)) return;
+        const topTexts = [];
+        for (let r = 1; r <= Math.min(4, ws.rowCount); r++) {
+          const vals = [];
+          for (let c = 1; c <= Math.min(20, ws.columnCount || 16); c++) {
+            const v = retCellVal(ws.getRow(r).getCell(c).value);
+            if (v !== null && v !== undefined && String(v).trim()) vals.push(String(v).trim());
+          }
+          if (vals.length) topTexts.push(vals.join(' | '));
+        }
+        mergeMeta(retExtractMetaFromSheetHeader(topTexts));
+
+        // Tenta extrair aulas dadas por bimestre do subtítulo (ex: "1.º Bim: 30 | 2.º Bim: 28")
+        const aJoined = topTexts.join(' | ');
+        for (const m of aJoined.matchAll(/([1-4])\.?[º°o]?\s*Bim\s*[:\-]\s*(\d+)/gi)) {
+          const bn = parseInt(m[1], 10);
+          const ad = parseInt(m[2], 10);
+          if (!bimestersMap.has(bn)) bimestersMap.set(bn, { bimNum: bn, aulasDadas: ad, aulasPrev: null });
+          else if (!bimestersMap.get(bn).aulasDadas) bimestersMap.get(bn).aulasDadas = ad;
+        }
+
+        // Ler status global da aba Consolidado Anual caso exista
+        let headerRowIdx = -1;
+        const colNotaBim = {};
+        const colFLBim = {};
+        let colNum = 1, colNome = 2, colSit = null;
+        for (let r = 1; r <= Math.min(12, ws.rowCount); r++) {
+          const row = ws.getRow(r);
+          const vals = [];
+          const maxC = Math.min(20, Math.max(ws.columnCount || 16, row.cellCount || 16));
+          for (let c = 1; c <= maxC; c++) {
+            const v = retCellVal(row.getCell(c).value);
+            vals.push(v === null || v === undefined ? '' : String(v).trim());
+          }
+          if (headerRowIdx === -1 && vals.some(v => /aluno|nome/i.test(v)) && vals.some(v => /bim|m[eé]dia/i.test(v))) {
+            headerRowIdx = r;
+            vals.forEach((h, idx) => {
+              const col = idx + 1;
+              const hn = retNorm(h);
+              if (!hn) return;
+              if (/^N(\s|$)/.test(hn)) colNum = col;
+              if (hn.includes('ALUNO') || hn.includes('NOME')) colNome = col;
+              if (hn.includes('SITUAC')) colSit = col;
+              const mNota = h.match(/(?:Nota\s*)?([1-4])\.?[º°o]?\s*Bim/i);
+              if (mNota && !/^FL\b/i.test(h)) colNotaBim[parseInt(mNota[1], 10)] = col;
+              const mFL = h.match(/FL\s*([1-4])\.?[º°o]?/i);
+              if (mFL) colFLBim[parseInt(mFL[1], 10)] = col;
+            });
+          }
+        }
+
+        if (headerRowIdx === -1) return;
+        for (let r = headerRowIdx + 1; r <= ws.rowCount; r++) {
+          const row = ws.getRow(r);
+          const nomeStr = String(retCellVal(row.getCell(colNome).value) ?? '').trim();
+          if (!nomeStr || /^(total|m[eé]dia|resumo|indicador|subtotal)/i.test(nomeStr)) continue;
+          const sitG = colSit ? retDetectStatusStr(row.getCell(colSit).value) : '';
+          if (resumosFound > 0) {
+            const rec = studentMap.get(retNorm(nomeStr));
+            if (rec && sitG && !rec.statusGlobal) rec.statusGlobal = sitG;
+            continue;
+          }
+          // Fallback completo via Consolidado Anual
+          const numVal = retParseNum(row.getCell(colNum).value);
+          const stu = getOrCreateStudent(nomeStr, numVal ? Math.round(numVal) : null);
+          if (!stu) continue;
+          if (sitG) stu.statusGlobal = sitG;
+          Object.keys(colNotaBim).forEach(bnStr => {
+            const bn = parseInt(bnStr, 10);
+            const nCell = row.getCell(colNotaBim[bn]).value;
+            const flCell = colFLBim[bn] ? row.getCell(colFLBim[bn]).value : null;
+            const st = retDetectStatusStr(nCell) || retDetectStatusStr(flCell);
+            const nVal = retParseNum(nCell);
+            const flVal = retParseNum(flCell);
+            const ad = bimestersMap.get(bn)?.aulasDadas ?? null;
+            const blank = nVal === null && flVal === null && !st;
+            stu.bims[bn] = {
+              bimNum: bn,
+              aulasDadas: ad,
+              nota: st ? null : nVal,
+              faltas: st || blank ? null : (flVal ?? 0),
+              fj: 0,
+              fnj: st || blank ? null : (flVal ?? 0),
+              status: st,
+              blank
+            };
+          });
+        }
+      });
+
+      const bimesters = Array.from(bimestersMap.values()).sort((a, b) => a.bimNum - b.bimNum);
+      const students = Array.from(studentMap.values()).sort((a, b) => (a.num || 999) - (b.num || 999));
+
+      return { meta, bimesters, students, resumosFound };
+    }
+
+    async function retHandleXlsxSelected() {
+      const inp = document.getElementById('retInputXlsx');
+      const badge = document.getElementById('retLoadedBadge');
+      if (!inp || !inp.files || !inp.files[0]) {
+        retWorkbookData = null;
+        retSelectedStudent = null;
+        if (badge) badge.classList.add('hidden');
+        retShowStatus('', '');
+        return;
+      }
+
+      try {
+        retShowStatus('Lendo planilha Excel (.xlsx)...', 'info');
+        const data = await retReadWorkbook(inp.files[0]);
+        if (!data.students.length) {
+          retWorkbookData = null;
+          if (badge) badge.classList.add('hidden');
+          retShowStatus('Nenhum aluno foi encontrado nesta planilha. Verifique se o arquivo possui abas "Resumo Xº Bim" ou "Consolidado Anual".', 'warn');
+          return;
+        }
+
+        retWorkbookData = data;
+        retSelectedStudent = null;
+
+        // Preenche campos do cabeçalho sem sobrescrever Professor/Data
+        if (data.meta.turma) document.getElementById('retTurma').value = data.meta.turma;
+        if (data.meta.disciplina) document.getElementById('retDisciplina').value = data.meta.disciplina;
+        if (data.meta.ano) document.getElementById('retAno').value = data.meta.ano;
+        if (data.meta.escola) document.getElementById('retEscola').value = data.meta.escola;
+        retSyncDefaultTexts();
+
+        const bimsTxt = data.bimesters.map(b => `${b.bimNum}º (${b.aulasDadas ?? '?'} aulas)`).join(', ') || 'não identificados';
+        const totalAulas = data.bimesters.reduce((acc, b) => acc + (b.aulasDadas || 0), 0);
+        if (badge) {
+          badge.textContent = `Planilha carregada: ${data.students.length} aluno(s) | Bimestres: ${bimsTxt} | Total: ${totalAulas || '—'} aulas`;
+          badge.className = 'ret-loaded-badge';
+        }
+        retShowStatus(`Planilha "${inp.files[0].name}" lida com sucesso! Digite o primeiro e segundo nome do estudante no campo abaixo.`, 'ok');
+
+        // Se o professor já tiver digitado um nome antes de anexar o arquivo, já faz a busca
+        const q = document.getElementById('retEstudante').value.trim();
+        if (q) retSearchStudent(false);
+        else retRenderStudentSummary(null);
+      } catch (err) {
+        console.error(err);
+        retWorkbookData = null;
+        if (badge) badge.classList.add('hidden');
+        retShowStatus('Erro ao ler o arquivo .xlsx: ' + err.message, 'err');
+      }
+    }
+
+    function retComputeStudentSummary(stu) {
+      if (!stu || !retWorkbookData) return null;
+      const bimsList = [1, 2, 3, 4].map(bn => {
+        const bMeta = retWorkbookData.bimesters.find(x => x.bimNum === bn);
+        const rec = stu.bims[bn];
+        const aulas = rec?.aulasDadas ?? bMeta?.aulasDadas ?? null;
+        if (!rec) {
+          return { bimNum: bn, present: false, aulas, nota: null, faltas: null, fj: null, fnj: null, status: '', blank: true, situacao: 'Não lançado', riskNota: false, riskFalta: false };
+        }
+        if (rec.status === 'RM') {
+          return { bimNum: bn, present: true, aulas, nota: null, faltas: null, fj: null, fnj: null, status: 'RM', blank: false, situacao: 'Remanejado (RM)', riskNota: false, riskFalta: false };
+        }
+        if (rec.status === 'TR') {
+          return { bimNum: bn, present: true, aulas, nota: null, faltas: null, fj: null, fnj: null, status: 'TR', blank: false, situacao: 'Transferido (TR)', riskNota: false, riskFalta: false };
+        }
+        if (rec.blank) {
+          return { bimNum: bn, present: true, aulas, nota: null, faltas: null, fj: null, fnj: null, status: '', blank: true, situacao: 'Sem nota / Sem dados', riskNota: false, riskFalta: false };
+        }
+        const riskNota = rec.nota !== null && rec.nota < 5.0;
+        const riskFalta = aulas !== null && aulas > 0 && rec.fnj !== null && rec.fnj > aulas * 0.25;
+        let situacao = 'Regular / Na Média';
+        if (riskNota && riskFalta) situacao = 'Risco Duplo (Nota e Falta)';
+        else if (riskNota) situacao = 'Risco por Nota (< 5,0)';
+        else if (riskFalta) situacao = 'Risco por Falta (> 25%)';
+        else if (rec.nota === null) situacao = 'Sem Nota';
+
+        return {
+          bimNum: bn, present: true, aulas, nota: rec.nota,
+          faltas: rec.faltas, fj: rec.fj, fnj: rec.fnj,
+          status: '', blank: false, situacao, riskNota, riskFalta
+        };
+      });
+
+      const validNotas = bimsList.filter(b => !b.blank && !b.status && b.nota !== null).map(b => b.nota);
+      const mediaFinal = validNotas.length ? validNotas.reduce((a, b) => a + b, 0) / validNotas.length : null;
+
+      // Soma de aulas dadas apenas nos bimestres ativos do estudante (sem RM/TR/não lançado)
+      const activeBims = bimsList.filter(b => b.present && !b.status && !b.blank);
+      const aulasTotal = activeBims.reduce((acc, b) => acc + (b.aulas || 0), 0);
+      const flTotal = activeBims.reduce((acc, b) => acc + (b.fnj || 0), 0);
+      const freqPct = aulasTotal > 0 ? Math.max(0, ((aulasTotal - flTotal) / aulasTotal) * 100) : null;
+      const pctFalta = aulasTotal > 0 ? (flTotal / aulasTotal) * 100 : null;
+
+      const riskNotaAnual = mediaFinal !== null && mediaFinal < 5.0;
+      const riskFaltaAnual = aulasTotal > 0 && flTotal > aulasTotal * 0.25;
+
+      let suggestedReason = '';
+      let situacaoAnual = 'Sem dados suficientes';
+      if (stu.statusGlobal === 'RM' && activeBims.length === 0) situacaoAnual = 'Remanejado (RM)';
+      else if (stu.statusGlobal === 'TR' && activeBims.length === 0) situacaoAnual = 'Transferido (TR)';
+      else if (riskNotaAnual && riskFaltaAnual) { situacaoAnual = 'Risco Duplo'; suggestedReason = 'duplo'; }
+      else if (riskNotaAnual) { situacaoAnual = 'Risco por Nota'; suggestedReason = 'rendimento'; }
+      else if (riskFaltaAnual) { situacaoAnual = 'Risco por Falta (>25%)'; suggestedReason = 'infrequencia'; }
+      else if (mediaFinal !== null || aulasTotal > 0) situacaoAnual = 'Regular / Na Média';
+
+      const lastStatus = [...bimsList].reverse().find(b => b.status)?.status || '';
+      if (lastStatus && activeBims.length > 0) {
+        situacaoAnual += ` (${lastStatus})`;
+      }
+
+      return { bimsList, mediaFinal, aulasTotal, flTotal, freqPct, pctFalta, riskNotaAnual, riskFaltaAnual, suggestedReason, situacaoAnual, loadedCount: retWorkbookData.bimesters.length };
+    }
+
+    function retScoreMatch(query, fullName) {
+      const qn = retNorm(query);
+      const sn = retNorm(fullName);
+      if (!qn || !sn) return 0;
+      if (qn === sn) return 100;
+
+      const qTokens = qn.split(' ').filter(Boolean);
+      const sTokens = sn.split(' ').filter(Boolean);
+      const qNoPrep = qTokens.filter(t => !retStopWords.has(t));
+      const sNoPrep = sTokens.filter(t => !retStopWords.has(t));
+
+      // Match exato no prefixo (ex.: 1º e 2º nome)
+      if (qTokens.length >= 2 && sTokens.length >= qTokens.length && sTokens.slice(0, qTokens.length).join(' ') === qTokens.join(' ')) return 95;
+      if (qNoPrep.length >= 2 && sNoPrep.length >= 2 && sNoPrep.slice(0, qNoPrep.length).join(' ') === qNoPrep.join(' ')) return 90;
+      if (qTokens.length === 1 && sTokens[0] === qTokens[0]) return 82;
+      if (qTokens.length === 1 && sTokens[0].startsWith(qTokens[0])) return 78;
+      if (qTokens.every(qt => sTokens.some(st => st === qt))) return 76;
+      if (qTokens.every(qt => sTokens.some(st => st.startsWith(qt)))) return 72;
+      if (sn.includes(qn)) return 60;
+      return 0;
+    }
+
+    function retSearchStudent(isExplicitAction) {
+      const inputEl = document.getElementById('retEstudante');
+      const listEl = document.getElementById('retMatchList');
+      const q = (inputEl?.value || '').trim();
+
+      if (!retWorkbookData) {
+        if (listEl) listEl.classList.add('hidden');
+        if (isExplicitAction) retShowStatus('Anexe primeiro o arquivo .xlsx da turma na etapa 1.', 'warn');
+        retRefreshPreviewIfOpen();
+        return;
+      }
+
+      if (!q) {
+        if (listEl) { listEl.innerHTML = ''; listEl.classList.add('hidden'); }
+        retRefreshPreviewIfOpen();
+        return;
+      }
+
+      const ranked = retWorkbookData.students
+        .map(s => ({ student: s, score: retScoreMatch(q, s.nome) }))
+        .filter(x => x.score > 0)
+        .sort((a, b) => (b.score - a.score) || ((a.student.num || 999) - (b.student.num || 999)));
+
+      if (!ranked.length) {
+        if (listEl) {
+          listEl.innerHTML = `<div style="font-size:0.84rem;color:#991b1b;padding:6px 8px;background:#fef2f2;border:1px solid #fecaca;border-radius:6px;">Nenhum estudante encontrado para "<strong>${retEscHtml(q)}</strong>". Tente usar apenas o primeiro e segundo nome.</div>`;
+          listEl.classList.remove('hidden');
+        }
+        retRefreshPreviewIfOpen();
+        return;
+      }
+
+      // Ao clicar em "Buscar" ou pressionar Enter, seleciona automaticamente o único ou o match exato de topo
+      if (isExplicitAction && (ranked.length === 1 || ranked[0].score >= 95)) {
+        retSelectStudent(ranked[0].student, true);
+        if (listEl) listEl.classList.add('hidden');
+        return;
+      }
+
+      // Durante a digitação, se houver exatamente 1 correspondência com >= 2 palavras, já atualiza a prévia sem sobrescrever o input
+      if (!isExplicitAction && ranked.length === 1 && q.split(/\s+/).length >= 2) {
+        retSelectStudent(ranked[0].student, false);
+      }
+
+      if (listEl) {
+        listEl.innerHTML = ranked.slice(0, 10).map(({ student }) => {
+          const sum = retComputeStudentSummary(student);
+          const isSel = retSelectedStudent && retNorm(retSelectedStudent.nome) === retNorm(student.nome);
+          const badgeCls = sum.riskNotaAnual || sum.riskFaltaAnual ? 'badge-red' : 'badge-gray';
+          return `<button type="button" class="ret-match-item ${isSel ? 'selected' : ''}" onclick="retSelectStudentByName('${retEscHtml(retNorm(student.nome))}')">
+            <span><strong>N.º ${retEscHtml(student.num)}</strong> — ${retEscHtml(student.nome)}</span>
+            <span style="white-space:nowrap;font-size:0.78rem;">Média: <strong>${retFmt1(sum.mediaFinal)}</strong> | FL: <strong>${retFmtInt(sum.flTotal)}</strong> <span class="${badgeCls}" style="margin-left:4px;">${retEscHtml(sum.situacaoAnual)}</span></span>
+          </button>`;
+        }).join('');
+        listEl.classList.remove('hidden');
+      }
+      retRefreshPreviewIfOpen();
+    }
+
+    function retSelectStudentByName(normKey) {
+      if (!retWorkbookData) return;
+      const stu = retWorkbookData.students.find(s => retNorm(s.nome) === normKey);
+      if (!stu) return;
+      retSelectStudent(stu, true);
+      const listEl = document.getElementById('retMatchList');
+      if (listEl) listEl.classList.add('hidden');
+    }
+
+    function retSelectStudent(stu, overwriteInput) {
+      retSelectedStudent = stu;
+      if (overwriteInput) {
+        document.getElementById('retEstudante').value = stu.nome;
+      }
+      const selBadge = document.getElementById('retSelectedBadge');
+      if (selBadge) {
+        selBadge.innerHTML = `Dados vinculados do XLSX: <strong>${retEscHtml(stu.nome)}</strong> (N.º ${retEscHtml(stu.num)})`;
+        selBadge.className = 'ret-selected-pill';
+      }
+      const sum = retRenderStudentSummary(stu);
+
+      // Sugestão automática do motivo de retenção (apenas destaca e pré-seleciona o sugerido)
+      ['rendimento', 'infrequencia', 'duplo'].forEach(k => {
+        const sugEl = document.getElementById('retSug_' + k);
+        if (sugEl) sugEl.classList.toggle('hidden', sum?.suggestedReason !== k);
+      });
+      if (sum?.suggestedReason) {
+        ['rendimento', 'infrequencia', 'duplo'].forEach(k => {
+          const chk = document.getElementById('retChk_' + k);
+          if (chk) {
+            chk.checked = (k === sum.suggestedReason);
+            retOnReasonToggle(k);
+          }
+        });
+      }
+      retShowStatus(`Estudante "${stu.nome}" carregado com sucesso! Confira os dados e o motivo selecionado antes de gerar o .doc.`, 'ok');
+      retRefreshPreviewIfOpen();
+    }
+
+    function retRenderStudentSummary(stu) {
+      const kpi = document.getElementById('retKpiGrid');
+      const tbody = document.getElementById('retBimBody');
+      const note = document.getElementById('retCalcNote');
+      if (!stu) {
+        kpi.innerHTML = `
+          <div class="kpi"><div class="val">—</div><div class="lbl">Média Final</div></div>
+          <div class="kpi"><div class="val">—</div><div class="lbl">Aulas Dadas no Ano</div></div>
+          <div class="kpi"><div class="val">—</div><div class="lbl">Faltas Líquidas (F − FJ)</div></div>
+          <div class="kpi"><div class="val">—</div><div class="lbl">Frequência Líquida</div></div>
+          <div class="kpi"><div class="val" style="font-size:0.95rem;">—</div><div class="lbl">Situação Indicada</div></div>`;
+        tbody.innerHTML = `<tr><td colspan="7" style="color:#64748b;padding:16px;">Anexe o arquivo .xlsx e busque um estudante para preencher automaticamente a tabela bimestral.</td></tr>`;
+        return null;
+      }
+
+      const sum = retComputeStudentSummary(stu);
+      kpi.innerHTML = `
+        <div class="kpi ${sum.riskNotaAnual ? 'danger' : (sum.mediaFinal !== null ? 'ok' : '')}"><div class="val">${retFmt1(sum.mediaFinal)}</div><div class="lbl">Média Final</div></div>
+        <div class="kpi"><div class="val">${sum.aulasTotal || '—'}</div><div class="lbl">Aulas Dadas no Ano</div></div>
+        <div class="kpi ${sum.riskFaltaAnual ? 'danger' : ''}"><div class="val">${sum.aulasTotal > 0 ? retFmtInt(sum.flTotal) : '—'}</div><div class="lbl">Faltas Líquidas (F − FJ)</div></div>
+        <div class="kpi ${sum.riskFaltaAnual ? 'danger' : (sum.freqPct !== null ? 'ok' : '')}"><div class="val">${sum.freqPct !== null ? retFmt1(sum.freqPct) + '%' : '—'}</div><div class="lbl">Frequência Líquida</div></div>
+        <div class="kpi ${sum.riskNotaAnual || sum.riskFaltaAnual ? 'danger' : (sum.mediaFinal !== null ? 'ok' : '')}"><div class="val" style="font-size:0.95rem;line-height:1.25;">${retEscHtml(sum.situacaoAnual)}</div><div class="lbl">Situação Indicada</div></div>`;
+
+      tbody.innerHTML = sum.bimsList.map(b => {
+        if (!b.present) {
+          return `<tr><td><strong>${b.bimNum}º Bimestre</strong></td><td>${b.aulas ?? '—'}</td><td>—</td><td>—</td><td>—</td><td>—</td><td><span class="badge-gray">Não lançado</span></td></tr>`;
+        }
+        if (b.status === 'RM' || b.status === 'TR') {
+          return `<tr><td><strong>${b.bimNum}º Bimestre</strong></td><td>${b.aulas ?? '—'}</td><td>${b.status}</td><td>${b.status}</td><td>${b.status}</td><td>${b.status}</td><td><span class="badge-gray">${retEscHtml(b.situacao)}</span></td></tr>`;
+        }
+        if (b.blank) {
+          return `<tr><td><strong>${b.bimNum}º Bimestre</strong></td><td>${b.aulas ?? '—'}</td><td>—</td><td>—</td><td>—</td><td>—</td><td><span class="badge-gray">${retEscHtml(b.situacao)}</span></td></tr>`;
+        }
+        const sitBadge = (b.riskNota || b.riskFalta)
+          ? `<span class="badge-red">${retEscHtml(b.situacao)}</span>`
+          : (b.nota !== null ? `<span class="badge-green">${retEscHtml(b.situacao)}</span>` : `<span class="badge-gray">${retEscHtml(b.situacao)}</span>`);
+        const notaCell = b.nota !== null ? (b.riskNota ? `<span class="badge-red">${retFmt1(b.nota)}</span>` : retFmt1(b.nota)) : '—';
+        const fnjCell = b.fnj !== null ? (b.riskFalta ? `<span class="badge-red">${retFmtInt(b.fnj)}</span>` : retFmtInt(b.fnj)) : '—';
+        return `<tr>
+          <td><strong>${b.bimNum}º Bimestre</strong></td>
+          <td>${b.aulas ?? '—'}</td>
+          <td>${notaCell}</td>
+          <td>${b.faltas !== null ? retFmtInt(b.faltas) : '—'}</td>
+          <td>${b.fj !== null ? retFmtInt(b.fj) : '—'}</td>
+          <td>${fnjCell}</td>
+          <td>${sitBadge}</td>
+        </tr>`;
+      }).join('');
+
+      if (note) {
+        const extra = sum.loadedCount < 4
+          ? ` (Atenção: a planilha carregada contém apenas ${sum.loadedCount} bimestre(s); a média e a frequência consideram exclusivamente os bimestres lançados.)`
+          : '';
+        note.textContent = 'Critérios de referência: Nota mínima de aprovação = 5,0 | Frequência mínima legal (LDB, Lei nº 9.394/1996) = 75% (limite de 25% de faltas não justificadas).' + extra;
+      }
+      return sum;
+    }
+
+    function retFormatDates(dateIso, anoFallback) {
+      if (!dateIso || !/^\d{4}-\d{2}-\d{2}$/.test(dateIso)) {
+        const anoDisp = anoFallback || '2026';
+        return { barra: `____ / ____ / ${anoDisp}`, extenso: `____ de ____________ de ${anoDisp}` };
+      }
+      const [y, m, d] = dateIso.split('-').map(x => parseInt(x, 10));
+      const dd = String(d).padStart(2, '0');
+      const mm = String(m).padStart(2, '0');
+      const mesNome = retMesesPt[m - 1] || 'dezembro';
+      return { barra: `${dd} / ${mm} / ${y}`, extenso: `${dd} de ${mesNome} de ${y}` };
+    }
+
+    function retCollectReportPayload() {
+      const estudante = (document.getElementById('retEstudante').value || '').trim();
+      const turma = (document.getElementById('retTurma').value || '').trim();
+      const disciplina = (document.getElementById('retDisciplina').value || 'História').trim() || 'História';
+      const ano = (document.getElementById('retAno').value || '2026').trim() || '2026';
+      const professor = (document.getElementById('retProfessor').value || '').trim();
+      const escola = (document.getElementById('retEscola').value || 'EMEB PAULO FREIRE').trim() || 'EMEB PAULO FREIRE';
+      const dates = retFormatDates(document.getElementById('retData').value, ano);
+      const sum = retSelectedStudent ? retComputeStudentSummary(retSelectedStudent) : null;
+      const includeUnchecked = !!document.getElementById('retIncludeUnchecked').checked;
+
+      const reasonDefs = [
+        { key: 'rendimento', title: 'Por Insuficiência de Rendimento' },
+        { key: 'infrequencia', title: 'Por Infrequência (Acima de 25%)' },
+        { key: 'duplo', title: 'Por Risco Duplo (Rendimento e Frequência)' }
+      ].map(def => ({
+        ...def,
+        checked: !!document.getElementById('retChk_' + def.key)?.checked,
+        text: (document.getElementById('retTxt_' + def.key)?.value || retGetDefaultReasonText(def.key)).trim()
+      }));
+
+      const datasResp = (document.getElementById('retDatasResp').value || '').trim();
+      const interventions = [
+        { checked: !!document.getElementById('retInt1').checked, text: 'Reavaliação e atividades de recuperação contínua e paralela (listas de reforço, retomada de conteúdos essenciais e revisões orientadas).' },
+        { checked: !!document.getElementById('retInt2').checked, text: 'Atendimento individualizado em sala para esclarecimento de dúvidas e adaptação de estratégias de leitura/registro.' },
+        { checked: !!document.getElementById('retInt3').checked, text: 'Registro bimestral em Conselho de Classe e encaminhamento à coordenação/gestão escolar para acompanhamento de frequência.' },
+        { checked: !!document.getElementById('retInt4').checked, text: `Comunicação/convocação dos responsáveis pela equipe escolar (Datas: ${datasResp || '________________________'}).` }
+      ];
+
+      const obsLivre = (document.getElementById('retObsLivre').value || '').trim();
+      const includeSigDocente = !!document.getElementById('retSigDocente')?.checked;
+      const includeSigGestao = !!document.getElementById('retSigGestao')?.checked;
+
+      return { estudante, turma, disciplina, ano, professor, escola, dates, sum, reasonDefs, includeUnchecked, interventions, obsLivre, includeSigDocente, includeSigGestao };
+    }
+
+    function retBuildBodyInnerHtml(p) {
+      const boxEmpty = '<span style="font-family:\'Segoe UI Symbol\',Calibri,Arial,sans-serif;font-size:11pt;">&#9744;</span>';
+
+      const mediaTxt = p.sum && p.sum.mediaFinal !== null ? retFmt1(p.sum.mediaFinal) : '_______';
+      const aulasTxt = p.sum && p.sum.aulasTotal > 0 ? String(p.sum.aulasTotal) : '_______';
+      const flTxt = p.sum && p.sum.aulasTotal > 0 ? retFmtInt(p.sum.flTotal) : '_______';
+      const freqTxt = p.sum && p.sum.freqPct !== null ? retFmt1(p.sum.freqPct) : '_______';
+
+      const bimRows = [1, 2, 3, 4].map((bn, idx) => {
+        const bg = idx % 2 === 0 ? '#F0F4F8' : '#FFFFFF';
+        const b = p.sum ? p.sum.bimsList[idx] : null;
+        let notaStr = '', flStr = '', sitStr = '', sitStyle = 'color:#1F2937;';
+        if (b && b.present) {
+          if (b.status === 'RM' || b.status === 'TR') {
+            notaStr = b.status; flStr = b.status; sitStr = b.situacao; sitStyle = 'color:#4A5568;font-style:italic;';
+          } else if (b.blank) {
+            notaStr = '—'; flStr = '—'; sitStr = 'Sem dados'; sitStyle = 'color:#4A5568;';
+          } else {
+            notaStr = b.nota !== null ? retFmt1(b.nota) : '—';
+            flStr = b.fnj !== null ? retFmtInt(b.fnj) : '—';
+            sitStr = b.situacao;
+            if (b.riskNota || b.riskFalta) sitStyle = 'color:#991B1B;font-weight:bold;';
+            else if (b.nota !== null) sitStyle = 'color:#166534;';
+          }
+        }
+        return `<tr>
+          <td style="background:${bg};border:0.5pt solid #CBD5E0;padding:4.5pt 6pt;font-size:9.5pt;font-weight:bold;color:#1B365D;">${bn}º Bimestre</td>
+          <td style="background:${bg};border:0.5pt solid #CBD5E0;padding:4.5pt 6pt;font-size:9.5pt;text-align:center;color:${b && b.riskNota ? '#991B1B;font-weight:bold' : '#000000'};">${retEscHtml(notaStr)}</td>
+          <td style="background:${bg};border:0.5pt solid #CBD5E0;padding:4.5pt 6pt;font-size:9.5pt;text-align:center;color:${b && b.riskFalta ? '#991B1B;font-weight:bold' : '#000000'};">${retEscHtml(flStr)}</td>
+          <td style="background:${bg};border:0.5pt solid #CBD5E0;padding:4.5pt 6pt;font-size:9.5pt;text-align:center;${sitStyle}">${retEscHtml(sitStr)}</td>
+        </tr>`;
+      }).join('');
+
+      const shownReasons = p.includeUnchecked ? p.reasonDefs : p.reasonDefs.filter(r => r.checked);
+      const checkedReasons = p.reasonDefs.filter(r => r.checked);
+      const obsParagraphHtml = p.obsLivre
+        ? `<p style="margin:0;text-align:justify;line-height:1.35;font-size:9.5pt;">${retEscHtml(p.obsLivre).replace(/\n/g, '<br/>')}</p>`
+        : '';
+
+      let reasonsHtml = '';
+      if (!p.includeUnchecked) {
+        const boxParas = checkedReasons.map(r =>
+          `<p style="margin:0;text-align:justify;line-height:1.35;font-size:9.5pt;">${retEscHtml(r.text).replace(/\n/g, '<br/>')}</p>`
+        );
+        if (obsParagraphHtml) boxParas.push(obsParagraphHtml);
+        if (boxParas.length > 0) {
+          const joinedParas = boxParas.map((par, i) =>
+            i === 0 ? par : par.replace('margin:0;', 'margin:6pt 0 0 0;')
+          ).join('\n              ');
+          reasonsHtml = `
+        <table width="100%" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;margin-bottom:7pt;">
+          <tr>
+            <td style="background:#EBF2F7;border:0.5pt solid #CBD5E0;padding:6pt 8pt;font-size:9.5pt;color:#000000;">
+              ${joinedParas}
+            </td>
+          </tr>
+        </table>`;
+        }
+      } else {
+        reasonsHtml = shownReasons.map(r => {
+          const headerLine = r.checked
+            ? ''
+            : `<p style="margin:0 0 3pt 0;font-weight:bold;color:#1B365D;font-size:9.5pt;">${boxEmpty}&nbsp;&nbsp;${retEscHtml(r.title)}</p>`;
+          return `
+        <table width="100%" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;margin-bottom:7pt;">
+          <tr>
+            <td style="background:#EBF2F7;border:0.5pt solid #CBD5E0;padding:5pt 8pt;font-size:9.5pt;color:#000000;">
+              ${headerLine}
+              <p style="margin:0;text-align:justify;line-height:1.35;font-size:9.5pt;">${retEscHtml(r.text).replace(/\n/g, '<br/>')}</p>
+            </td>
+          </tr>
+        </table>`;
+        }).join('');
+        if (obsParagraphHtml) {
+          reasonsHtml += `
+        <table width="100%" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;margin-bottom:7pt;">
+          <tr>
+            <td style="background:#EBF2F7;border:0.5pt solid #CBD5E0;padding:5pt 8pt;font-size:9.5pt;color:#000000;">
+              ${obsParagraphHtml}
+            </td>
+          </tr>
+        </table>`;
+        }
+      }
+
+      const checkedInterventions = p.interventions.filter(it => it.checked);
+      const interventionsSectionHtml = checkedInterventions.length > 0 ? `
+        <p style="margin:12pt 0 4pt 0;font-size:11pt;font-weight:bold;color:#1B365D;">3. INTERVENÇÕES E ACOMPANHAMENTOS REALIZADOS</p>
+        ${checkedInterventions.map(it =>
+          `<p style="margin:0 0 4pt 0;font-size:9.5pt;line-height:1.35;text-align:justify;">${retEscHtml(it.text)}</p>`
+        ).join('')}` : '';
+
+      const subtitleNote = p.includeUnchecked
+        ? '<p style="margin:0 0 6pt 0;font-size:9pt;font-style:italic;color:#4A5568;">Assinale e mantenha apenas o(s) motivo(s) correspondente(s) ao caso do(a) estudante:</p>'
+        : '';
+
+      const hasAnySig = p.includeSigDocente || p.includeSigGestao;
+      const dateBottomMargin = hasAnySig ? '28pt' : '8pt';
+      let signaturesHtml = '';
+      if (p.includeSigDocente && p.includeSigGestao) {
+        signaturesHtml = `
+        <table width="100%" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;margin-top:8pt;">
+          <tr>
+            <td width="55%" style="width:55%;text-align:center;font-size:9pt;color:#1F2937;padding:0 18pt 0 0;">
+              <p style="margin:0;border-top:0.75pt solid #1B365D;padding-top:3pt;"><strong>${retEscHtml(p.professor || 'Professor(a)')}</strong><br/><span style="color:#4A5568;">Docente — ${retEscHtml(p.disciplina)}</span></p>
+            </td>
+            <td width="45%" style="width:45%;text-align:center;font-size:9pt;color:#1F2937;padding:0 0 0 18pt;">
+              <p style="margin:0;border-top:0.75pt solid #1B365D;padding-top:3pt;"><strong>Coordenação / Direção Escolar</strong><br/><span style="color:#4A5568;">${retEscHtml(p.escola)}</span></p>
+            </td>
+          </tr>
+        </table>`;
+      } else if (p.includeSigDocente) {
+        signaturesHtml = `
+        <table width="100%" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;margin-top:8pt;">
+          <tr>
+            <td width="20%" style="width:20%;"></td>
+            <td width="60%" style="width:60%;text-align:center;font-size:9pt;color:#1F2937;padding:0;">
+              <p style="margin:0;border-top:0.75pt solid #1B365D;padding-top:3pt;"><strong>${retEscHtml(p.professor || 'Professor(a)')}</strong><br/><span style="color:#4A5568;">Docente — ${retEscHtml(p.disciplina)}</span></p>
+            </td>
+            <td width="20%" style="width:20%;"></td>
+          </tr>
+        </table>`;
+      } else if (p.includeSigGestao) {
+        signaturesHtml = `
+        <table width="100%" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;margin-top:8pt;">
+          <tr>
+            <td width="20%" style="width:20%;"></td>
+            <td width="60%" style="width:60%;text-align:center;font-size:9pt;color:#1F2937;padding:0;">
+              <p style="margin:0;border-top:0.75pt solid #1B365D;padding-top:3pt;"><strong>Coordenação / Direção Escolar</strong><br/><span style="color:#4A5568;">${retEscHtml(p.escola)}</span></p>
+            </td>
+            <td width="20%" style="width:20%;"></td>
+          </tr>
+        </table>`;
+      }
+
+      return `
+        <table width="100%" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;">
+          <tr>
+            <td style="background:#1B365D;padding:8pt 10pt;text-align:center;">
+              <p style="margin:0 0 2pt 0;font-size:8.5pt;color:#E2E8F0;">PREFEITURA MUNICIPAL DE JABOTICABAL — SECRETARIA DE EDUCAÇÃO</p>
+              <p style="margin:0 0 2pt 0;font-size:14pt;font-weight:bold;color:#FFFFFF;">${retEscHtml(p.escola.toUpperCase())}</p>
+              <p style="margin:0;font-size:10pt;font-weight:bold;color:#E2E8F0;">RELATÓRIO PEDAGÓGICO — MOTIVOS DE RETENÇÃO (ANO LETIVO ${retEscHtml(p.ano)})</p>
+            </td>
+          </tr>
+        </table>
+
+        <p style="margin:0;font-size:6pt;">&nbsp;</p>
+
+        <table width="100%" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;">
+          <tr>
+            <td width="62%" style="width:62%;background:#F0F4F8;border:0.5pt solid #CBD5E0;padding:4pt 6pt;font-size:9.5pt;"><strong style="color:#1B365D;">Estudante:</strong> ${retEscHtml(p.estudante)}</td>
+            <td width="38%" style="width:38%;background:#F0F4F8;border:0.5pt solid #CBD5E0;padding:4pt 6pt;font-size:9.5pt;"><strong style="color:#1B365D;">Turma:</strong> ${retEscHtml(p.turma)}</td>
+          </tr>
+          <tr>
+            <td style="background:#FFFFFF;border:0.5pt solid #CBD5E0;padding:4pt 6pt;font-size:9.5pt;"><strong style="color:#1B365D;">Disciplina:</strong> ${retEscHtml(p.disciplina)}</td>
+            <td style="background:#FFFFFF;border:0.5pt solid #CBD5E0;padding:4pt 6pt;font-size:9.5pt;"><strong style="color:#1B365D;">Ano Letivo:</strong> ${retEscHtml(p.ano)}</td>
+          </tr>
+          <tr>
+            <td style="background:#F0F4F8;border:0.5pt solid #CBD5E0;padding:4pt 6pt;font-size:9.5pt;"><strong style="color:#1B365D;">Professor:</strong> ${retEscHtml(p.professor)}</td>
+            <td style="background:#F0F4F8;border:0.5pt solid #CBD5E0;padding:4pt 6pt;font-size:9.5pt;"><strong style="color:#1B365D;">Data:</strong> ${retEscHtml(p.dates.barra)}</td>
+          </tr>
+        </table>
+
+        <p style="margin:12pt 0 4pt 0;font-size:11pt;font-weight:bold;color:#1B365D;">1. SÍNTESE DE DESEMPENHO ANUAL (DADOS QUANTITATIVOS)</p>
+        <p style="margin:0 0 6pt 0;font-size:9.5pt;"><strong>Média Final:</strong> ${retEscHtml(mediaTxt)} &nbsp;&nbsp;|&nbsp;&nbsp; <strong>Aulas Dadas no Ano:</strong> ${retEscHtml(aulasTxt)} &nbsp;&nbsp;|&nbsp;&nbsp; <strong>Faltas Líquidas (F − FJ):</strong> ${retEscHtml(flTxt)} &nbsp;&nbsp;|&nbsp;&nbsp; <strong>Frequência Líquida:</strong> ${retEscHtml(freqTxt)}%</p>
+
+        <table width="100%" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;">
+          <tr>
+            <th width="21%" style="width:21%;background:#1B365D;color:#FFFFFF;border:0.5pt solid #CBD5E0;padding:4.5pt 6pt;font-size:9.5pt;text-align:left;">Bimestre</th>
+            <th width="20%" style="width:20%;background:#1B365D;color:#FFFFFF;border:0.5pt solid #CBD5E0;padding:4.5pt 6pt;font-size:9.5pt;text-align:center;">Nota Bimestral</th>
+            <th width="25%" style="width:25%;background:#1B365D;color:#FFFFFF;border:0.5pt solid #CBD5E0;padding:4.5pt 6pt;font-size:9.5pt;text-align:center;">Faltas Líquidas (F − FJ)</th>
+            <th width="34%" style="width:34%;background:#1B365D;color:#FFFFFF;border:0.5pt solid #CBD5E0;padding:4.5pt 6pt;font-size:9.5pt;text-align:center;">Situação / Alerta</th>
+          </tr>
+          ${bimRows}
+        </table>
+        <p style="margin:3pt 0 6pt 0;font-size:8.2pt;font-style:italic;color:#4A5568;">Critérios de referência: Nota mínima de aprovação = 5,0 | Frequência mínima legal (LDB, Lei nº 9.394/1996) = 75% (limite de 25% de faltas não justificadas).</p>
+
+        <p style="margin:12pt 0 4pt 0;font-size:11pt;font-weight:bold;color:#1B365D;">2. ANÁLISE PEDAGÓGICA E MOTIVOS DA RETENÇÃO</p>
+        ${subtitleNote}
+        ${reasonsHtml || '<p style="margin:0 0 6pt 0;font-size:9.5pt;color:#991B1B;font-style:italic;">(Nenhum motivo de retenção selecionado.)</p>'}
+
+        ${interventionsSectionHtml}
+
+        <p style="margin:18pt 0 ${dateBottomMargin} 0;font-size:10pt;text-align:right;">Jaboticabal, ${retEscHtml(p.dates.extenso)}.</p>
+
+        ${signaturesHtml}
+      `;
+    }
+
+    function retToggleDocPreview() {
+      const wrap = document.getElementById('retDocPreviewWrap');
+      const sheet = document.getElementById('retDocPreviewSheet');
+      const btn = document.getElementById('btnRetPreview');
+      if (!wrap || !sheet) return;
+      const willOpen = wrap.classList.contains('hidden');
+      wrap.classList.toggle('hidden', !willOpen);
+      if (btn) btn.textContent = willOpen ? 'Ocultar Prévia do Relatório' : 'Visualizar Prévia do Relatório';
+      if (willOpen) {
+        sheet.innerHTML = retBuildBodyInnerHtml(retCollectReportPayload());
+        wrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+
+    function retRefreshPreviewIfOpen() {
+      const wrap = document.getElementById('retDocPreviewWrap');
+      const sheet = document.getElementById('retDocPreviewSheet');
+      if (!wrap || !sheet || wrap.classList.contains('hidden')) return;
+      sheet.innerHTML = retBuildBodyInnerHtml(retCollectReportPayload());
+    }
+
+    function retExportDoc() {
+      const p = retCollectReportPayload();
+      if (!p.estudante) {
+        retShowStatus('Informe ou selecione o nome do(a) estudante antes de gerar o relatório .doc.', 'warn');
+        document.getElementById('retEstudante').focus();
+        return;
+      }
+      const anyChecked = p.reasonDefs.some(r => r.checked);
+      if (!anyChecked && !p.includeUnchecked && !p.obsLivre) {
+        retShowStatus('Selecione ao menos um motivo de retenção na seção 4, preencha as observações adicionais ou marque "Incluir também os motivos não selecionados".', 'warn');
+        document.getElementById('retChk_rendimento').focus();
+        return;
+      }
+      if (!p.sum) {
+        const proceed = confirm('Nenhum estudante está vinculado a um arquivo .xlsx neste momento. Deseja gerar o relatório .doc mesmo assim com as células quantitativas em branco?');
+        if (!proceed) return;
+      }
+
+      const wordHtml = `\uFEFF<!DOCTYPE html>
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:w="urn:schemas-microsoft-com:office:word"
+      xmlns="http://www.w3.org/TR/REC-html40" lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>Relatório Pedagógico de Retenção — ${retEscHtml(p.estudante)}</title>
+  <!--[if gte mso 9]>
+  <xml>
+    <w:WordDocument>
+      <w:View>Print</w:View>
+      <w:Zoom>100</w:Zoom>
+      <w:DoNotOptimizeForBrowser/>
+    </w:WordDocument>
+  </xml>
+  <![endif]-->
+  <style>
+    @page WordSection1 {
+      size: 210mm 297mm;
+      margin: 18mm 20mm 18mm 20mm;
+      mso-header-margin: 12.7mm;
+      mso-footer-margin: 12.7mm;
+      mso-paper-source: 0;
+    }
+    div.WordSection1 { page: WordSection1; }
+    body {
+      font-family: Calibri, Arial, sans-serif;
+      font-size: 9.5pt;
+      color: #000000;
+      margin: 0;
+      padding: 0;
+    }
+    table { border-collapse: collapse; mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
+    p { font-family: Calibri, Arial, sans-serif; }
+  </style>
+</head>
+<body>
+  <div class="WordSection1">
+    ${retBuildBodyInnerHtml(p)}
+  </div>
+</body>
+</html>`;
+
+      const blob = new Blob([wordHtml], { type: 'application/msword;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const safeNome = retNorm(p.estudante).replace(/\s+/g, '_').slice(0, 42) || 'Estudante';
+      const safeTurma = retNorm(p.turma || 'Turma').replace(/\s+/g, '_') || 'Turma';
+      a.href = url;
+      a.download = `Relatorio_Retencao_${safeNome}_${safeTurma}_${p.ano}.doc`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+
+      retShowStatus(`Relatório "${a.download}" gerado e baixado com sucesso!`, 'ok');
+    }
+
+    // Inicializa textos padrão e data atual da Aba 3 (isolado)
+    (function retInit() {
+      const dataEl = document.getElementById('retData');
+      if (dataEl && !dataEl.value) {
+        const now = new Date();
+        const yyyy = now.getFullYear();
+        const mm = String(now.getMonth() + 1).padStart(2, '0');
+        const dd = String(now.getDate()).padStart(2, '0');
+        dataEl.value = `${yyyy}-${mm}-${dd}`;
+      }
+      retSyncDefaultTexts();
+    })();
+
+    // Initialize empty preview
+    renderPreview();
+  </script>
+</body>
+</html>
